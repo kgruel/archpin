@@ -7,7 +7,7 @@
 ### Added
 
 - `Tree`: parses a package once and never imports it.
-  - Gives physical line counts per path.
+  - Gives line counts per path, as physical lines or as code lines (`lines(code=True)`).
   - Classifies import edges as eager, lazy, typing or dynamic.
   - Gives matcher hits scoped by qualname.
   - `Tree.from_sources` takes POSIX path keys.

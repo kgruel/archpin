@@ -60,7 +60,7 @@ pytest and run under any runner.
 |---|---|
 | `Tree.load(*packages, repo=)` | Parses every `.py` under each package directory. Paths are kept relative to `repo`. |
 | `Tree.from_sources({path: text})` | A tree from source text. Keys are POSIX paths relative to the import root: `pkg/__init__.py` is `pkg`, and `pkg/mod.py` is `pkg.mod`. |
-| `Tree.modules`, `Tree.lines()`, `Tree.edges(kinds)`, `Tree.hits(match, within=, exclude=)` | The parsed modules, the physical line count of each path, the import edges, and the matcher hits. |
+| `Tree.modules`, `Tree.lines(code=False)`, `Tree.edges(kinds)`, `Tree.hits(match, within=, exclude=)` | The parsed modules, the line count of each path, the import edges, and the matcher hits. `lines()` counts physical lines. `lines(code=True)` counts only lines that hold code: blank and comment-only lines are left out, and docstrings count. |
 | `Edge`, `Hit`, `Scope`, `Kind`, `RUNTIME`, `ALL` | Edge and hit records, and the scope a matcher sees. The import kinds are `eager`, `lazy`, `typing` and `dynamic`; `RUNTIME` is every kind except `typing`. |
 | `sites(tree, match, *, rule, fix, allow=, doors=, per=, within=, exclude=)` | Counts every site that `match` labels and holds the counts against `doors` and `allow`. |
 | `imports(tree, *, rule, within, fix, forbid=, only=, stdlib=, kinds=, allow=, exclude=, unresolved=)` | Finds imports by the selected modules that `forbid` names, or that `only` does not. |
@@ -169,7 +169,7 @@ A report lists its findings in this order:
 - Rules that only one repo has.
 - A frozen-dataclass matcher. The painted example writes its own in about ten lines.
 - A module-cycle rule. It is three lines of `graphlib` in the consumer.
-- `surface()`, a per-file line cap, and a total-line budget. `Tree.lines()` is enough for a consumer to write its own ceiling.
+- `surface()`, a per-file line cap, and a total-line budget. `Tree.lines()` is enough for a consumer to write its own ceiling in three lines.
 - Non-Python scans, runtime `__all__` resolution, a CLI, DOT output, a pytest plugin, TOML, and lexicon or SPEC parity.
 
 ## The Python floor

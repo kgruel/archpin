@@ -15,7 +15,13 @@ def test_the_files_and_their_line_counts_are_siftds(siftd_root, tree):
     assert tree.lines() == theirs  # every siftd source ends in a newline, so physical lines = newlines
 
 
-def test_growth_and_unrecorded_shrinkage_fail(planted):
+def test_code_lines_are_at_most_physical_lines_in_every_file(tree):
+    physical, code = tree.lines(), tree.lines(code=True)
+    assert physical.keys() == code.keys() and all(code[p] <= physical[p] for p in physical)
+
+
+def test_comments_and_blank_lines_are_free_and_code_is_not(planted):
+    port.test_source_size_only_moves_down(load_tree(planted({"src/siftd/api/stats.py": "\n# note\n" * 10})))
     grown = planted({"src/siftd/api/stats.py": "x = 1\n" * 10})
     with pytest.raises(AssertionError, match="past its ceiling"):
         port.test_source_size_only_moves_down(load_tree(grown))

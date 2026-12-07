@@ -8,6 +8,8 @@ Nothing here imports or runs the code it reads.
 from __future__ import annotations
 
 import ast
+import io
+import tokenize
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from importlib.util import resolve_name
@@ -183,6 +185,19 @@ def physical_lines(source: str) -> int:
     return source.count("\n") + (1 if source and not source.endswith("\n") else 0)
 
 
+NOT_CODE = frozenset({tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT})
+
+
+def code_lines(source: str) -> int:
+    """Lines holding a token other than a comment: blank and comment-only lines are not code; docstrings are.
+    A source that does not tokenize counts its physical lines (it is already an UNPARSABLE finding)."""
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return physical_lines(source)
+    return len({n for t in tokens if t.type not in NOT_CODE and t.string for n in range(t.start[0], t.end[0] + 1)})
+
+
 class Tree:
     """Every Python source of one or more packages, parsed once."""
 
@@ -253,9 +268,11 @@ class Tree:
             files.append((".".join(parts), path, source))
         return cls(files)
 
-    def lines(self) -> Mapping[str, int]:
-        """Physical lines per source path."""
-        return {mod.path: physical_lines(mod.source) for mod in self._modules.values()}
+    def lines(self, *, code: bool = False) -> Mapping[str, int]:
+        """Lines per source path: physical lines, or with `code=True` only lines that hold code (no blank or
+        comment-only lines; docstrings count)."""
+        count = code_lines if code else physical_lines
+        return {mod.path: count(mod.source) for mod in self._modules.values()}
 
     def edges(self, kinds: frozenset[Kind] = RUNTIME) -> list[Edge]:
         """Every import statement (and literal dynamic import) of the given kinds, one per imported name."""

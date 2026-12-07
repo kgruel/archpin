@@ -169,9 +169,12 @@ def test_duplicate_module_names_are_refused():
         Tree.from_sources({"p/m.py": "", "p/m/__init__.py": ""})
 
 
-def test_lines_counts_physical_lines():
+def test_lines_counts_physical_lines_or_code_lines():
     tree = Tree.from_sources({"a.py": "", "b.py": "x", "c.py": "x\n", "d.py": "x\n\n# c\ny"})
     assert tree.lines() == {"a.py": 0, "b.py": 1, "c.py": 1, "d.py": 4}
+    source = '"""Doc\n\nstring."""\n\n# comment\ndef f(\n    a,  # trailing\n):\n    return a\n'
+    assert Tree.from_sources({"m.py": source}).lines(code=True) == {"m.py": 7}
+    assert Tree.from_sources({"bad.py": 'x = """open\n\n'}).lines(code=True) == {"bad.py": 2}  # untokenizable
 
 
 def _exempt():
