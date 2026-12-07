@@ -1,0 +1,179 @@
+"""Tree: path keys, module names, relative resolution, kinds, scopes, and unreadable input."""
+
+import ast
+
+import pytest
+
+from ratchets import ALL, RUNTIME, Allow, Tree, call_to, imports, layers, literal, sites
+
+
+def edges_of(tree, kinds=ALL):
+    return {(e.module, e.scope, e.target, e.name, e.kind) for e in tree.edges(kinds)}
+
+
+# Fix 8: from_sources takes POSIX paths, and they decide package-vs-module resolution.
+def test_from_sources_keys_are_posix_paths_that_decide_package_or_module():
+    tree = Tree.from_sources(
+        {
+            "pkg/__init__.py": "from . import mod\nfrom .mod import thing\n",
+            "pkg/mod.py": "from . import sibling\nfrom .sibling import x\n",
+            "pkg/sibling.py": "",
+        }
+    )
+    assert tree.modules == {"pkg", "pkg.mod", "pkg.sibling"}
+    assert edges_of(tree) == {
+        # In a package's __init__, `.` is the package itself.
+        ("pkg", "<module>", "pkg.mod", None, "eager"),
+        ("pkg", "<module>", "pkg.mod", "thing", "eager"),
+        # In a plain module, `.` is the module's parent package.
+        ("pkg.mod", "<module>", "pkg.sibling", None, "eager"),
+        ("pkg.mod", "<module>", "pkg.sibling", "x", "eager"),
+    }
+    assert tree.lines() == {"pkg/__init__.py": 2, "pkg/mod.py": 2, "pkg/sibling.py": 0}
+
+
+@pytest.mark.parametrize("bad", ["/abs/mod.py", "pkg\\mod.py", "pkg/mod.txt", "../mod.py", "__init__.py"])
+def test_from_sources_rejects_keys_that_are_not_relative_posix_module_paths(bad):
+    with pytest.raises(ValueError):
+        Tree.from_sources({bad: ""})
+
+
+def test_load_keys_paths_relative_to_the_repo(tmp_path):
+    pkg = tmp_path / "src" / "pkg"
+    (pkg / "sub").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "sub" / "__init__.py").write_text("from .. import leaf\n")
+    (pkg / "leaf.py").write_text("x = 1\ny = 2")
+    (pkg / "__pycache__").mkdir()
+    (pkg / "__pycache__" / "stale.py").write_text("")
+    tree = Tree.load(pkg, repo=tmp_path)
+    assert tree.modules == {"pkg", "pkg.sub", "pkg.leaf"}
+    assert tree.lines() == {"src/pkg/__init__.py": 0, "src/pkg/sub/__init__.py": 1, "src/pkg/leaf.py": 2}
+    assert {(e.module, e.target, e.path, e.line) for e in tree.edges()} == {
+        ("pkg.sub", "pkg.leaf", "src/pkg/sub/__init__.py", 1)
+    }
+
+
+def test_kinds_eager_lazy_typing_dynamic():
+    tree = Tree.from_sources(
+        {
+            "p/__init__.py": "",
+            "p/m.py": (
+                "import os\n"
+                "from typing import TYPE_CHECKING\n"
+                "import importlib\n"
+                "if TYPE_CHECKING:\n"
+                "    import a_typing\n"
+                "else:\n"
+                "    import a_else\n"
+                "class C:\n"
+                "    import in_class\n"
+                "    def meth(self):\n"
+                "        import in_method\n"
+                "        if typing.TYPE_CHECKING:\n"
+                "            import typing_in_method\n"
+                "def f():\n"
+                "    importlib.import_module('literal.mod')\n"
+                "    importlib.import_module('.rel', __package__)\n"
+            ),
+        }
+    )
+    assert edges_of(tree) == {
+        ("p.m", "<module>", "os", None, "eager"),
+        ("p.m", "<module>", "typing", "TYPE_CHECKING", "eager"),
+        ("p.m", "<module>", "importlib", None, "eager"),
+        ("p.m", "<module>", "a_typing", None, "typing"),
+        ("p.m", "<module>", "a_else", None, "eager"),
+        ("p.m", "C", "in_class", None, "eager"),
+        ("p.m", "C.meth", "in_method", None, "lazy"),
+        ("p.m", "C.meth", "typing_in_method", None, "typing"),
+        ("p.m", "f", "literal.mod", None, "dynamic"),
+        ("p.m", "f", "p.rel", None, "dynamic"),
+    }
+    assert {e.kind for e in tree.edges()} == set(RUNTIME)
+
+
+def test_nested_attribution_is_by_qualname_so_two_classes_methods_do_not_collide():
+    tree = Tree.from_sources(
+        {
+            "m.py": (
+                "class A:\n    def render(self): go()\n"
+                "class B:\n    def render(self): go()\n"
+                "def outer():\n    def inner(): go()\n    go()\n"
+                "go()\n"
+            )
+        }
+    )
+    report = sites(tree, call_to("go"), rule="go", fix="")
+    assert report.found == {
+        "m::A.render[go]": 1,
+        "m::B.render[go]": 1,
+        "m::outer.inner[go]": 1,
+        "m::outer[go]": 1,
+        "m::<module>[go]": 1,
+    }
+
+
+def test_scope_offers_module_path_qualname_source_and_docstrings():
+    source = '"""doc"""\nclass K:\n    def f(self):\n        "fdoc"\n        return "text"\n'
+    seen = []
+
+    def spy(node, scope):
+        if isinstance(node, ast.Constant):
+            seen.append(
+                (
+                    scope.module,
+                    scope.path,
+                    scope.qualname,
+                    scope.is_docstring(node),
+                    ast.get_source_segment(scope.source, node),
+                )
+            )
+
+    Tree.from_sources({"pkg/k.py": source}).hits(spy)
+    assert seen == [
+        ("pkg.k", "pkg/k.py", "<module>", True, '"""doc"""'),
+        ("pkg.k", "pkg/k.py", "K.f", True, '"fdoc"'),
+        ("pkg.k", "pkg/k.py", "K.f", False, '"text"'),
+    ]
+
+
+# Fix 8 (second half) and invariant 5: unreadable input is a finding on every rule, and no
+# allowlist can hold it.
+def test_a_syntax_error_is_an_unallowlistable_finding_on_every_rule():
+    tree = Tree.from_sources({"p/__init__.py": "", "p/ok.py": "x = 1\n", "p/bad.py": "def broken(:\n"})
+    unparsable_everywhere = [
+        sites(tree, call_to("x"), rule="s", fix="", allow=Allow(pin=1, entries={"p/bad.py": _exempt()})),
+        imports(tree, rule="i", within=["p.ok"], forbid=["os"], fix=""),
+        layers(tree, rule="l", groups={"all": ["p.*"]}, may_import={}),
+    ]
+    for report in unparsable_everywhere:
+        assert report.keys("UNPARSABLE") == {"p/bad.py"}, report.render()
+        assert any(f.where == "p/bad.py:1" for f in report.findings)
+    assert "p.bad" in tree.modules
+
+
+def test_a_relative_import_past_the_top_is_unresolvable_on_every_rule():
+    tree = Tree.from_sources({"p/__init__.py": "", "p/m.py": "from ... import x\n", "top.py": "from . import y\n"})
+    report = sites(tree, literal("never", label="n"), rule="s", fix="")
+    assert report.keys("UNRESOLVABLE") == {"p.m -> ...", "top -> ."}
+    assert layers(tree, rule="l", groups={"a": ["p.*", "top"]}, may_import={}).keys("UNRESOLVABLE") == {
+        "p.m -> ...",
+        "top -> .",
+    }
+
+
+def test_duplicate_module_names_are_refused():
+    with pytest.raises(ValueError, match="module 'p.m'"):
+        Tree.from_sources({"p/m.py": "", "p/m/__init__.py": ""})
+
+
+def test_lines_counts_physical_lines():
+    tree = Tree.from_sources({"a.py": "", "b.py": "x", "c.py": "x\n", "d.py": "x\n\n# c\ny"})
+    assert tree.lines() == {"a.py": 0, "b.py": 1, "c.py": 1, "d.py": 4}
+
+
+def _exempt():
+    from ratchets import Exempt
+
+    return Exempt("tries to allowlist a parse error")

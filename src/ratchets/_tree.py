@@ -1,0 +1,398 @@
+"""The parsed package: modules, scopes, import edges and matcher hits.
+
+A `Tree` parses every source once. Everything else is a walk over those parses:
+`edges()` classifies import statements, `hits()` runs a matcher over every node.
+Nothing here imports or runs the code it reads.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from importlib.util import resolve_name
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from ._match import Matcher, MatchFn
+
+Kind = Literal["eager", "lazy", "typing", "dynamic"]
+"""How an import edge executes: at module import, inside a def, only for type checkers, or through a literal
+`import_module`/`__import__` call."""
+
+RUNTIME: frozenset[Kind] = frozenset[Kind]({"eager", "lazy", "dynamic"})
+ALL: frozenset[Kind] = frozenset[Kind]({"eager", "lazy", "dynamic", "typing"})
+
+MODULE_SCOPE = "<module>"
+DYNAMIC_IMPORTERS = frozenset({"import_module", "__import__"})
+FILE_LOADERS = frozenset({"spec_from_file_location"})
+
+
+@dataclass(frozen=True)
+class Edge:
+    """One import of `target` by `module`, at `path:line`.
+
+    `target` is the absolute module the statement reaches: relative imports are resolved, and
+    `from pkg import sub` names `pkg.sub` when that is a module in the tree. `name` is what the
+    statement takes *from* `target` (`from target import name`); it is None when `target` itself
+    is the imported module.
+    """
+
+    module: str
+    scope: str
+    target: str
+    name: str | None
+    kind: Kind
+    path: str
+    line: int
+
+
+@dataclass(frozen=True, order=True)
+class Hit:
+    """One match of a matcher: `label` at `path:line`, inside `scope` of `module`."""
+
+    module: str
+    scope: str
+    label: str
+    path: str
+    line: int
+
+
+@dataclass(frozen=True, eq=False)
+class Scope:
+    """Where a node sits, as a matcher sees it.
+
+    `qualname` is the innermost enclosing def or class (`Cls.meth`, `outer.inner`), or `<module>`.
+    Everything inside a `def` statement belongs to that def, its decorators and defaults included.
+    `source` is the module's full text, for `ast.get_source_segment(scope.source, node)`.
+    """
+
+    module: str
+    path: str
+    qualname: str
+    source: str
+    docstrings: frozenset[int] = field(repr=False)
+
+    def is_docstring(self, node: ast.AST) -> bool:
+        """True for the string node that is a module, class or function docstring."""
+        return id(node) in self.docstrings
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Input the tree could not read. Reported by every rule; never allowlistable."""
+
+    kind: str
+    key: str
+    where: str
+    detail: str
+    fix: str
+
+
+@dataclass(frozen=True, eq=False)
+class _Module:
+    name: str
+    path: str
+    source: str
+    is_package: bool
+    tree: ast.Module | None
+    docstrings: frozenset[int]
+
+    @property
+    def package(self) -> str:
+        return self.name if self.is_package else self.name.rpartition(".")[0]
+
+
+def literal_text(node: ast.AST) -> str | None:
+    """The static text of a string literal, or None if the node is not one.
+
+    An f-string contributes its constant segments, so `f"file:{p}?mode=ro&immutable=1"` yields
+    `file:?mode=ro&immutable=1`, and a SQL statement keeps its keywords. An f-string made entirely
+    of interpolations yields `""`, not `None`.
+    """
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            part.value for part in node.values if isinstance(part, ast.Constant) and isinstance(part.value, str)
+        )
+    return None
+
+
+def docstring_ids(tree: ast.Module) -> set[int]:
+    """Node ids of every docstring in `tree`: the first statement of a module, class, or function.
+
+    Any other bare string statement is left visible.
+    """
+    ids = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if ast.get_docstring(node, clean=False) is None:
+            continue
+        first = node.body[0]
+        if isinstance(first, ast.Expr):
+            ids.add(id(first.value))
+    return ids
+
+
+def is_type_checking(test: ast.expr) -> bool:
+    """`if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:`; any other test is runtime."""
+    return (
+        isinstance(test, ast.Name)
+        and test.id == "TYPE_CHECKING"
+        or isinstance(test, ast.Attribute)
+        and test.attr == "TYPE_CHECKING"
+    )
+
+
+def called_name(func: ast.expr) -> str | None:
+    """The bare name of a callee: `f` for both `f()` and `mod.f()`."""
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def dynamic_target(call: ast.Call, module: str, package: str) -> str | None:
+    """The module a literal `import_module(...)`/`__import__(...)` call imports, or None if it is computed."""
+    if called_name(call.func) not in DYNAMIC_IMPORTERS or not call.args:
+        return None
+    first = call.args[0]
+    if not isinstance(first, ast.Constant) or not isinstance(first.value, str) or not first.value:
+        return None
+    target = first.value
+    if called_name(call.func) == "__import__":
+        level = call.args[4] if len(call.args) > 4 else next((k.value for k in call.keywords if k.arg == "level"), None)
+        if level is not None and not (isinstance(level, ast.Constant) and level.value == 0):
+            return None
+        return target
+    if not target.startswith("."):
+        return target
+    anchor = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "package"), None)
+    if isinstance(anchor, ast.Name) and anchor.id == "__name__":
+        base = module
+    elif isinstance(anchor, ast.Name) and anchor.id == "__package__":
+        base = package
+    elif isinstance(anchor, ast.Constant) and isinstance(anchor.value, str):
+        base = anchor.value
+    else:
+        return None
+    try:
+        return resolve_name(target, base)
+    except (ImportError, ValueError):
+        return None
+
+
+def matches(pattern: str, module: str) -> bool:
+    """`a.b` names exactly module `a.b`; `a.b.*` names `a.b` and every module below it."""
+    if pattern.endswith(".*"):
+        base = pattern[:-2]
+        return module == base or module.startswith(base + ".")
+    return module == pattern
+
+
+def physical_lines(source: str) -> int:
+    return source.count("\n") + (1 if source and not source.endswith("\n") else 0)
+
+
+class Tree:
+    """Every Python source of one or more packages, parsed once."""
+
+    def __init__(self, files: Iterable[tuple[str, str, str]]) -> None:
+        """Build from (module, path, source) triples; use `load` or `from_sources`."""
+        by_name: dict[str, _Module] = {}
+        problems: list[Problem] = []
+        for name, path, source in files:
+            if name in by_name:
+                raise ValueError(f"module {name!r} comes from both {by_name[name].path} and {path}")
+            try:
+                parsed: ast.Module | None = ast.parse(source, filename=path)
+            except (SyntaxError, ValueError) as exc:
+                parsed = None
+                line = getattr(exc, "lineno", None) or 0
+                problems.append(
+                    Problem(
+                        "UNPARSABLE",
+                        path,
+                        f"{path}:{line}",
+                        f"{type(exc).__name__}: {getattr(exc, 'msg', exc)}",
+                        "fix the source so it parses; until then no rule can see this module",
+                    )
+                )
+            docstrings = frozenset(docstring_ids(parsed)) if parsed is not None else frozenset()
+            by_name[name] = _Module(name, path, source, path.endswith("__init__.py"), parsed, docstrings)
+        self._modules = dict(sorted(by_name.items()))
+        self.modules: frozenset[str] = frozenset(self._modules)
+        self._edges: list[Edge] = []
+        for mod in self._modules.values():
+            self._edges.extend(self._module_edges(mod, problems))
+        self._edges.sort(key=lambda e: (e.module, e.path, e.line, e.target, e.name or "", e.kind, e.scope))
+        self.problems: tuple[Problem, ...] = tuple(sorted(problems, key=lambda p: (p.kind, p.key, p.where)))
+
+    @classmethod
+    def load(cls, *packages: Path, repo: Path) -> Tree:
+        """Parse every `.py` under each package directory. Paths are kept relative to `repo`, POSIX style."""
+        files = []
+        for package in packages:
+            package = Path(package).resolve()
+            if not package.is_dir():
+                raise ValueError(f"{package} is not a package directory")
+            for file in sorted(p for p in package.rglob("*.py") if "__pycache__" not in p.parts):
+                parts = file.relative_to(package).with_suffix("").parts
+                if parts[-1] == "__init__":
+                    parts = parts[:-1]
+                name = ".".join((package.name, *parts))
+                path = file.relative_to(Path(repo).resolve()).as_posix()
+                files.append((name, path, file.read_text(encoding="utf-8")))
+        return cls(files)
+
+    @classmethod
+    def from_sources(cls, sources: Mapping[str, str]) -> Tree:
+        """A tree from source text keyed by POSIX path relative to the import root.
+
+        `"pkg/__init__.py"` is package `pkg`, `"pkg/mod.py"` is module `pkg.mod`. The keys are also
+        the paths every finding and `lines()` report.
+        """
+        files = []
+        for path, source in sources.items():
+            if not path.endswith(".py") or path.startswith("/") or "\\" in path or ".." in path.split("/"):
+                raise ValueError(f"from_sources keys are relative POSIX paths ending in .py, got {path!r}")
+            parts = path[: -len(".py")].split("/")
+            if parts[-1] == "__init__":
+                parts = parts[:-1]
+            if not parts:
+                raise ValueError(f"{path!r} names no module")
+            files.append((".".join(parts), path, source))
+        return cls(files)
+
+    def lines(self) -> Mapping[str, int]:
+        """Physical lines per source path."""
+        return {mod.path: physical_lines(mod.source) for mod in self._modules.values()}
+
+    def edges(self, kinds: frozenset[Kind] = RUNTIME) -> list[Edge]:
+        """Every import statement (and literal dynamic import) of the given kinds, one per imported name."""
+        return [edge for edge in self._edges if edge.kind in kinds]
+
+    def hits(self, match: Matcher | MatchFn, *, within: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[Hit]:
+        """Every node `match` labels, in the selected modules (all of them when `within` is empty)."""
+        from ._match import as_matcher
+
+        matcher = as_matcher(match)
+        found: list[Hit] = []
+        for mod in self._select(within, exclude):
+
+            def on_node(node: ast.AST, scope: Scope, kind: Kind, line: int, mod: _Module = mod) -> bool:
+                labels = _labels(matcher.find(node, scope))
+                found.extend(Hit(mod.name, scope.qualname, label, mod.path, line) for label in labels)
+                return matcher.descend or not labels
+
+            _traverse(mod, on_node)
+        return sorted(found)
+
+    def module_path(self, module: str) -> str:
+        return self._modules[module].path
+
+    def _select(self, within: Iterable[str], exclude: Iterable[str]) -> list[_Module]:
+        within, exclude = tuple(within), tuple(exclude)
+        return [
+            mod
+            for mod in self._modules.values()
+            if (not within or any(matches(p, mod.name) for p in within))
+            and not any(matches(p, mod.name) for p in exclude)
+        ]
+
+    def _module_edges(self, mod: _Module, problems: list[Problem]) -> Iterator[Edge]:
+        if mod.tree is None:
+            return
+        found: list[Edge] = []
+
+        def on_node(node: ast.AST, scope: Scope, kind: Kind, line: int) -> bool:
+            def edge(target: str, name: str | None, edge_kind: Kind = kind) -> None:
+                found.append(Edge(mod.name, scope.qualname, target, name, edge_kind, mod.path, line))
+
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    edge(alias.name, None)
+            elif isinstance(node, ast.ImportFrom):
+                spec = "." * node.level + (node.module or "")
+                try:
+                    base = resolve_name(spec, mod.package)
+                except (ImportError, ValueError):
+                    problems.append(
+                        Problem(
+                            "UNRESOLVABLE",
+                            f"{mod.name} -> {spec}",
+                            f"{mod.path}:{line}",
+                            f"relative import {spec!r} reaches past the top of package {mod.package or '(none)'}",
+                            "this import fails at run time; fix the number of dots or the module name",
+                        )
+                    )
+                    return True
+                for alias in node.names:
+                    child = f"{base}.{alias.name}"
+                    if child in self.modules:
+                        edge(child, None)
+                    else:
+                        edge(base, alias.name)
+            elif isinstance(node, ast.Call):
+                target = dynamic_target(node, mod.name, mod.package)
+                if target is not None:
+                    edge(target, None, "dynamic")
+            return True
+
+        _traverse(mod, on_node)
+        yield from found
+
+
+def _labels(result: str | Iterable[str] | None) -> tuple[str, ...]:
+    if result is None:
+        return ()
+    if isinstance(result, str):
+        return (result,)
+    return tuple(result)
+
+
+def _traverse(mod: _Module, on_node: Callable[[ast.AST, Scope, Kind, int], bool]) -> None:
+    """Call `on_node(node, scope, kind, line)` for every node below the module, in source order.
+
+    Scope is rebound at each def and class, so a node is attributed to exactly one scope. `kind` is
+    `lazy` inside a def, `typing` inside an `if TYPE_CHECKING:` body (its `else` keeps the outer
+    kind), and `eager` otherwise. Children are visited unless `on_node` returns False. The walk uses
+    `ast.iter_child_nodes`, so no grammar field is skipped by omission.
+    """
+    if mod.tree is None:
+        return
+    scopes: dict[str, Scope] = {}
+
+    def scope_for(qualname: str) -> Scope:
+        if qualname not in scopes:
+            scopes[qualname] = Scope(mod.name, mod.path, qualname, mod.source, mod.docstrings)
+        return scopes[qualname]
+
+    def accept(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
+        line = getattr(node, "lineno", None) or line
+        if on_node(node, scope, kind, line):
+            descend(node, scope, kind, line)
+
+    def descend(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            qualname = node.name if scope.qualname == MODULE_SCOPE else f"{scope.qualname}.{node.name}"
+            inner: Kind = kind if kind == "typing" or isinstance(node, ast.ClassDef) else "lazy"
+            children(node, scope_for(qualname), inner, line)
+        elif isinstance(node, ast.If) and is_type_checking(node.test):
+            accept(node.test, scope, kind, line)
+            for stmt in node.body:
+                accept(stmt, scope, "typing", line)
+            for stmt in node.orelse:
+                accept(stmt, scope, kind, line)
+        else:
+            children(node, scope, kind, line)
+
+    def children(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
+        for child in ast.iter_child_nodes(node):
+            accept(child, scope, kind, line)
+
+    children(mod.tree, scope_for(MODULE_SCOPE), "eager", 1)
