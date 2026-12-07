@@ -230,7 +230,7 @@ class Tree:
         for mod in self._modules.values():
             self._edges.extend(self._module_edges(mod, problems))
         self._edges.sort(key=lambda e: (e.module, e.path, e.line, e.target, e.name or "", e.kind, e.scope))
-        self.problems: tuple[Problem, ...] = tuple(sorted(problems, key=lambda p: (p.kind, p.key, p.where)))
+        self._problems: tuple[Problem, ...] = tuple(sorted(problems, key=lambda p: (p.kind, p.key, p.where)))
 
     @classmethod
     def load(cls, *packages: Path, repo: Path) -> Tree:
@@ -292,7 +292,7 @@ class Tree:
             _traverse(mod, on_node)
         return sorted(found)
 
-    def module_path(self, module: str) -> str:
+    def _module_path(self, module: str) -> str:
         return self._modules[module].path
 
     def _select(self, within: Iterable[str], exclude: Iterable[str]) -> list[_Module]:

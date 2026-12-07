@@ -13,7 +13,7 @@ from ._tree import RUNTIME, Hit, Kind, Tree, matches
 
 
 def _problems(tree: Tree, rule: str) -> list[Finding]:
-    return [Finding(rule, p.kind, p.key, p.where, p.detail, p.fix) for p in tree.problems]
+    return [Finding(rule, p.kind, p.key, p.where, p.detail, p.fix) for p in tree._problems]
 
 
 def _declaration(rule: str, key: str, detail: str, fix: str) -> Finding:
@@ -259,7 +259,7 @@ def layers(
                     rule,
                     "UNGROUPED",
                     module,
-                    tree.module_path(module),
+                    tree._module_path(module),
                     "module belongs to no group",
                     "add it to a group (`a.b` exactly, `a.b.*` for a subtree)",
                 )
