@@ -35,12 +35,7 @@ def _unmatched(tree: Tree, rule: str, label: str, patterns: Iterable[str]) -> li
 
 
 def _selected(tree: Tree, within: Iterable[str], exclude: Iterable[str]) -> set[str]:
-    within, exclude = tuple(within), tuple(exclude)
-    return {
-        m
-        for m in tree.modules
-        if (not within or any(matches(p, m) for p in within)) and not any(matches(p, m) for p in exclude)
-    }
+    return {mod.name for mod in tree._select(within, exclude)}
 
 
 def _site_key(hit: Hit, per: str) -> str:
@@ -182,19 +177,8 @@ def layers(
     findings = _problems(tree, rule)
     groups = {g: tuple(p) for g, p in groups.items()}
     may = {g: frozenset(d) for g, d in may_import.items()}
-    owner: dict[str, str] = {}
+    owner = [(pattern, group) for group, patterns in sorted(groups.items()) for pattern in patterns]
     for group, patterns in sorted(groups.items()):
-        for pattern in patterns:
-            if pattern in owner and owner[pattern] != group:
-                findings.append(
-                    _declaration(
-                        rule,
-                        pattern,
-                        f"pattern is in both {owner[pattern]!r} and {group!r}",
-                        "a pattern belongs to one group",
-                    )
-                )
-            owner.setdefault(pattern, group)
         findings += _unmatched(tree, rule, f"group {group!r}", patterns)
     for group, deps in sorted(may.items()):
         for name in sorted({group, *deps} - set(groups)):
@@ -228,7 +212,7 @@ def layers(
         if module not in cache:
             best = -1.0
             tied: set[str] = set()
-            for pattern, group in owner.items():
+            for pattern, group in owner:
                 if matches(pattern, module):
                     rank = float(pattern.count(".")) if pattern.endswith(".*") else float("inf")
                     if rank > best:
@@ -237,9 +221,6 @@ def layers(
                         tied.add(group)
             cache[module] = (next(iter(tied)) if len(tied) == 1 else None, frozenset(tied))
         return cache[module]
-
-    def group_of(module: str) -> str | None:
-        return assign(module)[0]
 
     roots = {m.split(".")[0] for m in tree.modules}
     for module in sorted(tree.modules):
@@ -270,10 +251,10 @@ def layers(
     for edge in tree.edges(kinds):
         if edge.target.split(".")[0] not in roots or edge.target == edge.module:
             continue
-        source = group_of(edge.module)
+        source = assign(edge.module)[0]
         if source is None:
             continue
-        target = group_of(edge.target)
+        target = assign(edge.target)[0]
         key = f"{edge.module} -> {edge.target}"
         if target is None:
             findings.append(

@@ -103,8 +103,7 @@ def _computed_import(node: ast.AST, scope: Scope) -> str | None:
         if called in FILE_LOADERS:
             return called
         if called in DYNAMIC_IMPORTERS:
-            package = scope.module if scope.path.endswith("__init__.py") else scope.module.rpartition(".")[0]
-            return called if dynamic_target(node, scope.module, package) is None else None
+            return called if dynamic_target(node) is None else None
         return None
     if isinstance(node, ast.alias):
         renamed = _renamed(node)
@@ -113,6 +112,6 @@ def _computed_import(node: ast.AST, scope: Scope) -> str | None:
 
 
 COMPUTED_IMPORT = Matcher(_computed_import, descend=True)
-"""An import no edge can describe: `import_module`/`__import__` with a non-literal target, any
+"""An import no edge can describe: `import_module`/`__import__` with a non-literal or relative target, any
 `spec_from_file_location`, and any rename of those three (`from importlib import import_module as
 _im`), whose calls cannot be seen. Labelled by the function's name."""

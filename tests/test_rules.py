@@ -54,7 +54,7 @@ def test_layer_declarations_are_checked():
         groups={**GROUPS, "ghost": ["app.nowhere.*"], "dup": ["app.cli.*"]},
         may_import={**MAY, "storage": ["cli", "missing"], "cli": ["api", "storage"]},
     )
-    assert report.keys("DECLARATION") >= {"app.nowhere.*", "missing", "app.cli.*"}
+    assert report.keys("DECLARATION") >= {"app.nowhere.*", "missing", "app.cli"}  # app.cli: tied groups
     assert len(report.keys("CYCLE")) == 1
 
 

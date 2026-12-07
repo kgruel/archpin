@@ -156,34 +156,19 @@ def called_name(func: ast.expr) -> str | None:
     return None
 
 
-def dynamic_target(call: ast.Call, module: str, package: str) -> str | None:
-    """The module a literal `import_module(...)`/`__import__(...)` call imports, or None if it is computed."""
+def dynamic_target(call: ast.Call) -> str | None:
+    """The module a literal `import_module("a.b")` or `__import__("a.b")` imports; None when it is computed.
+
+    A relative or level-carrying call counts as computed: it is classified, never chased.
+    """
     if called_name(call.func) not in DYNAMIC_IMPORTERS or not call.args:
         return None
     first = call.args[0]
-    if not isinstance(first, ast.Constant) or not isinstance(first.value, str) or not first.value:
+    if not isinstance(first, ast.Constant) or not isinstance(first.value, str) or first.value.startswith("."):
         return None
-    target = first.value
-    if called_name(call.func) == "__import__":
-        level = call.args[4] if len(call.args) > 4 else next((k.value for k in call.keywords if k.arg == "level"), None)
-        if level is not None and not (isinstance(level, ast.Constant) and level.value == 0):
-            return None
-        return target
-    if not target.startswith("."):
-        return target
-    anchor = call.args[1] if len(call.args) > 1 else next((k.value for k in call.keywords if k.arg == "package"), None)
-    if isinstance(anchor, ast.Name) and anchor.id == "__name__":
-        base = module
-    elif isinstance(anchor, ast.Name) and anchor.id == "__package__":
-        base = package
-    elif isinstance(anchor, ast.Constant) and isinstance(anchor.value, str):
-        base = anchor.value
-    else:
+    if len(call.args) > 4 or any(k.arg == "level" for k in call.keywords):
         return None
-    try:
-        return resolve_name(target, base)
-    except (ImportError, ValueError):
-        return None
+    return first.value or None
 
 
 def matches(pattern: str, module: str) -> bool:
@@ -338,7 +323,7 @@ class Tree:
                     else:
                         edge(base, alias.name)
             elif isinstance(node, ast.Call):
-                target = dynamic_target(node, mod.name, mod.package)
+                target = dynamic_target(node)
                 if target is not None:
                     edge(target, None, "dynamic")
             return True

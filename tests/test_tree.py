@@ -4,7 +4,7 @@ import ast
 
 import pytest
 
-from ratchets import ALL, RUNTIME, Allow, Tree, call_to, imports, layers, literal, sites
+from ratchets import ALL, COMPUTED_IMPORT, RUNTIME, Allow, Tree, call_to, imports, layers, literal, sites
 
 
 def edges_of(tree, kinds=ALL):
@@ -74,7 +74,7 @@ def test_kinds_eager_lazy_typing_dynamic():
                 "            import typing_in_method\n"
                 "def f():\n"
                 "    importlib.import_module('literal.mod')\n"
-                "    importlib.import_module('.rel', __package__)\n"
+                "    importlib.import_module('.rel', __package__)\n"  # relative: computed, not an edge
             ),
         }
     )
@@ -88,9 +88,10 @@ def test_kinds_eager_lazy_typing_dynamic():
         ("p.m", "C.meth", "in_method", None, "lazy"),
         ("p.m", "C.meth", "typing_in_method", None, "typing"),
         ("p.m", "f", "literal.mod", None, "dynamic"),
-        ("p.m", "f", "p.rel", None, "dynamic"),
     }
     assert {e.kind for e in tree.edges()} == set(RUNTIME)
+    # A relative literal is classified, not chased: it must be declared like any computed import.
+    assert sites(tree, COMPUTED_IMPORT, rule="c", fix="").found == {"p.m::f[import_module]": 1}
 
 
 def test_nested_attribution_is_by_qualname_so_two_classes_methods_do_not_collide():

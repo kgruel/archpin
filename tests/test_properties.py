@@ -149,6 +149,7 @@ def test_public_surface_is_exactly_the_shipped_api():
             "imports",
             "layers",
             "literal",
+            "literal_text",
             "ref_to",
             "sites",
         ]

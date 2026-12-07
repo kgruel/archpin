@@ -10,7 +10,7 @@ only; it never imports pytest or the code it reads. `Report.check()` raises Asse
 from ._ledger import Allow, Door, Exempt, Finding, Report
 from ._match import COMPUTED_IMPORT, Matcher, call_to, literal, ref_to
 from ._rules import imports, layers, sites
-from ._tree import ALL, RUNTIME, Edge, Hit, Kind, Scope, Tree
+from ._tree import ALL, RUNTIME, Edge, Hit, Kind, Scope, Tree, literal_text
 
 __all__ = [
     "ALL",
@@ -31,6 +31,7 @@ __all__ = [
     "imports",
     "layers",
     "literal",
+    "literal_text",
     "ref_to",
     "sites",
 ]
