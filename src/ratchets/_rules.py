@@ -211,7 +211,8 @@ def layers(
     try:
         tuple(TopologicalSorter({g: sorted(may[g] - {g}) for g in sorted(may)}).static_order())  # sorted: one report
     except CycleError as exc:
-        cycle = " -> ".join(exc.args[1])
+        # TopologicalSorter takes {node: predecessors}, so CycleError lists edges reversed from may_import.
+        cycle = " -> ".join(reversed(exc.args[1]))
         findings.append(
             Finding(
                 rule,
