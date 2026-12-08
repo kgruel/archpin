@@ -74,7 +74,7 @@ def literal(regex: str | re.Pattern[str], *, label: str) -> Matcher:
         if scope.is_docstring(node):
             return None
         text = literal_text(node)
-        return label if text and pattern.search(text) else None
+        return label if text is not None and pattern.search(text) else None
 
     return Matcher(find)
 

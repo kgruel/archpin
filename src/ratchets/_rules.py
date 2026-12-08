@@ -34,8 +34,22 @@ def _unmatched(tree: Tree, rule: str, label: str, patterns: Iterable[str]) -> li
     ]
 
 
-def _selected(tree: Tree, within: Iterable[str], exclude: Iterable[str]) -> set[str]:
-    return {mod.name for mod in tree._select(within, exclude)}
+def _selection(
+    tree: Tree, rule: str, within: tuple[str, ...], exclude: tuple[str, ...]
+) -> tuple[set[str], list[Finding]]:
+    """The selected modules, and a DECLARATION for each way the selection makes the rule check nothing."""
+    findings = _unmatched(tree, rule, "within", within) + _unmatched(tree, rule, "exclude", exclude)
+    selected = {mod.name for mod in tree._select(within, exclude)}
+    if not selected and not findings and (within or exclude):
+        findings.append(
+            _declaration(
+                rule,
+                "selection",
+                f"within={list(within)} less exclude={list(exclude)} leaves no module",
+                "the rule checks nothing: narrow exclude= or widen within=",
+            )
+        )
+    return selected, findings
 
 
 def _site_key(hit: Hit, per: str) -> str:
@@ -84,12 +98,11 @@ def sites(
     """Every site `match` labels, counted per `module::scope[label]` (or `module[label]`), held exactly
     against `doors` (permanent owners) and `allow` (shrink-only exemptions)."""
     within, exclude = tuple(within), tuple(exclude)
-    findings = (
-        _problems(tree, rule) + _unmatched(tree, rule, "within", within) + _unmatched(tree, rule, "exclude", exclude)
-    )
+    selected, declared = _selection(tree, rule, within, exclude)
+    findings = _problems(tree, rule) + declared
     found, where = _count(tree.hits(match, within=within, exclude=exclude), per)
     findings += ledger(found, rule=rule, fix=fix, allow=allow, doors=doors, where=where)
-    return Report(rule, len(_selected(tree, within, exclude)), tuple(sort_findings(findings)), found)
+    return Report(rule, len(selected), tuple(sort_findings(findings)), found)
 
 
 def _covered(name: str, entries: Iterable[str]) -> bool:
@@ -114,16 +127,16 @@ def imports(
 
     An entry covers itself and everything below it. `stdlib=True` admits the standard library
     under `only`. `from pkg import name` is checked as `pkg.name` when `pkg` is a strict parent of
-    an entry, so `from urllib import parse` and `from urllib import request` are told apart.
+    an entry, so `from urllib import parse` and `from urllib import request` are told apart; and
+    `from pkg import *` is forbidden when an entry of `forbid` is below `pkg`.
     Keys are `module -> imported`, counted once each. Computed imports (`COMPUTED_IMPORT`) in the
     selection are held against `unresolved`; when it is None they are checked against an empty
     allowlist if `only` is given (an allow-only claim cannot see past them) and ignored otherwise.
     """
     within, exclude, forbid = tuple(within), tuple(exclude), tuple(forbid)
     only = None if only is None else tuple(only)
-    findings = (
-        _problems(tree, rule) + _unmatched(tree, rule, "within", within) + _unmatched(tree, rule, "exclude", exclude)
-    )
+    selected, declared = _selection(tree, rule, within, exclude)
+    findings = _problems(tree, rule) + declared
     if not forbid and only is None:
         findings.append(
             _declaration(
@@ -133,7 +146,6 @@ def imports(
                 "state what the selected modules must not, or may only, import",
             )
         )
-    selected = _selected(tree, within, exclude)
     entries = forbid + (only or ())
     found: dict[str, int] = {}
     where: dict[str, str] = {}
@@ -143,8 +155,12 @@ def imports(
         name = edge.target
         if edge.name is not None and any(e.startswith(edge.target + ".") for e in entries):
             name = f"{edge.target}.{edge.name}"
-        allowed = not _covered(name, forbid) and (
-            only is None or _covered(name, only) or stdlib and name.split(".")[0] in sys.stdlib_module_names
+        # `from pkg import *` can bind any module below pkg, and ratchets does not read `__all__`.
+        star = edge.name == "*" and any(e.startswith(edge.target + ".") for e in forbid)
+        allowed = (
+            not star
+            and not _covered(name, forbid)
+            and (only is None or _covered(name, only) or stdlib and name.split(".")[0] in sys.stdlib_module_names)
         )
         if not allowed:
             key = f"{edge.module} -> {name}"

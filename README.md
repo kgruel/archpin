@@ -109,10 +109,11 @@ These hold for every rule, and the tests in `tests/` check them.
 - **Module patterns have two forms.** `a.b` is exactly that module, and `a.b.*` is that module and everything below it.
   - In `layers()`, an exact pattern beats a subtree, and a deeper subtree beats a shallower one.
   - Two equally specific patterns for one module are a declaration error.
-  - A pattern that matches no module is a declaration error.
+  - A pattern that matches no module is a declaration error, and so is an `exclude=` that leaves nothing to check.
 - **A `forbid` or `only` entry covers itself and every name below it.**
   - For example, when an entry is `urllib.parse`, `from urllib import parse` is checked as `urllib.parse`.
   - That tells it apart from `from urllib import request`.
+  - `from urllib import *` is forbidden when `urllib.request` is, because ratchets does not read `__all__`.
 - **Labels are always part of keys**, `per="module"` keys included, so two labels never merge.
 - **ratchets is loud about what it cannot see.**
   - A source that does not decode or parse is an `UNPARSABLE` finding on every rule, and no allowlist can hold it.

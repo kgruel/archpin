@@ -175,6 +175,23 @@ def test_exclude_subtracts_from_the_selection_and_new_modules_stay_in_scope():
     }
 
 
+def test_a_selection_that_exclude_empties_is_a_declaration_finding():
+    """Both patterns match modules, but nothing is left to check."""
+    tree = Tree.from_sources({"p/__init__.py": "import os\n", "p/m.py": "os.go()\n"})
+    for report in (
+        sites(tree, call_to("go"), rule="r", fix="", within=["p.*"], exclude=["p.*"]),
+        imports(tree, rule="r", within=["p.*"], exclude=["p.*"], forbid=["os"], fix=""),
+        sites(tree, call_to("go"), rule="r", fix="", exclude=["p.*"]),
+    ):
+        assert report.examined == 0 and report.keys() == {"selection"}, report.render()
+
+
+def test_a_star_import_from_a_parent_of_a_forbidden_module_is_forbidden():
+    """`from urllib import *` can bind urllib.request; ratchets does not read `__all__`, so it says so."""
+    tree = Tree.from_sources({"m.py": "from urllib import *\nfrom os import *\n"})
+    assert imports(tree, rule="r", within=["m"], forbid=["urllib.request"], fix="").keys() == {"m -> urllib.*"}
+
+
 def test_a_pattern_that_selects_nothing_is_a_declaration_finding():
     tree = Tree.from_sources({"app/__init__.py": ""})
     report = sites(tree, call_to("x"), rule="r", fix="", within=["app.typo.*"], exclude=["gone"])

@@ -22,6 +22,10 @@ def test_literal_counts_an_f_string_once_and_skips_docstrings():
     assert found(source, literal(r"INSERT INTO t", label="write")) == {"m::f[write]": 2}
 
 
+def test_literal_matches_an_empty_string_when_the_regex_does():
+    assert found('x = ""\ny = f"{x}"\nz = "a"\n', literal(r"^$", label="empty")) == {"m::<module>[empty]": 2}
+
+
 def test_ref_to_sees_names_attributes_and_imports_under_any_alias():
     source = "from x import door as d\ndef f():\n    return door, mod.door\n"
     assert found(source, ref_to("door")) == {"m::<module>[door]": 1, "m::f[door]": 2}
