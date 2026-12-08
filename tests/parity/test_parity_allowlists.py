@@ -10,15 +10,6 @@ from ratchets import literal
 CAUGHT = (AssertionError, pytest.fail.Exception)
 
 
-def _declared(allow) -> set[tuple[str, str]]:
-    """Port keys `module::scope[label]` as siftd's (path, function), via the tree's own paths."""
-    out = set()
-    for key in allow.entries:
-        module, _, rest = key.partition("::")
-        out.add((module, rest.partition("[")[0]))
-    return out
-
-
 def test_event_order_population_and_allowlist_are_siftds(siftd_root, tree):
     mod = originals(siftd_root, "test_event_order")["test_event_order"]
     theirs = mod.sites_by_function(mod.literal_matching(mod.ORDERS_BY_TIMESTAMP, "order-by-timestamp"))

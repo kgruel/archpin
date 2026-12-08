@@ -1,6 +1,7 @@
 """test_imports.py against its port: same graph, same groups, same verdicts on planted copies."""
 
 import re
+from graphlib import CycleError
 
 import pytest
 import test_port_imports as port
@@ -100,6 +101,19 @@ def test_the_root_package_is_exact_so_a_new_module_is_not_absorbed(planted):
     assert layers(
         tree, rule="exact", groups=port.GROUPS, may_import=port.ALLOWED_DEPS, unresolved=port.UNRESOLVED
     ).keys("UNGROUPED") == {"siftd.rogue"}
+
+
+def test_a_planted_module_cycle_fails_both(planted):
+    copy = planted(
+        {
+            "src/siftd/math.py": "def _planted():\n    from siftd import ids",
+            "src/siftd/ids.py": "def _planted():\n    from siftd import math",
+        }
+    )
+    with pytest.raises(CycleError):
+        originals(copy, "test_imports")["test_imports"].test_runtime_modules_and_allowed_layers_are_acyclic()
+    with pytest.raises(CycleError):
+        port.test_runtime_modules_are_acyclic(load_tree(copy))
 
 
 def test_planted_httpx_and_sqlite3_fail_both(planted):
