@@ -193,7 +193,7 @@ def layers(
                 )
             )
     try:
-        tuple(TopologicalSorter({g: d - {g} for g, d in may.items()}).static_order())
+        tuple(TopologicalSorter({g: sorted(may[g] - {g}) for g in sorted(may)}).static_order())  # sorted: one report
     except CycleError as exc:
         cycle = " -> ".join(exc.args[1])
         findings.append(
@@ -250,15 +250,19 @@ def layers(
     found: dict[str, int] = {}
     where: dict[str, str] = {}
     notes: dict[str, str] = {}
+    ungrouped: set[str] = set()
     for edge in tree.edges(kinds):
         if edge.target.split(".")[0] not in roots or edge.target == edge.module:
             continue
         source = assign(edge.module)[0]
         if source is None:
             continue
-        target = assign(edge.target)[0]
+        target, tied = assign(edge.target)
         key = f"{edge.module} -> {edge.target}"
         if target is None:
+            if tied or key in ungrouped:  # a tie is already a DECLARATION; an edge is reported once
+                continue
+            ungrouped.add(key)
             findings.append(
                 Finding(
                     rule,

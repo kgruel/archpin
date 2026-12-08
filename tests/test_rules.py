@@ -65,10 +65,31 @@ def test_a_group_listing_itself_is_not_a_cycle():
     assert report.findings == (), report.render()
 
 
+def test_a_cycle_is_reported_the_same_whatever_the_declaration_order():
+    tree = Tree.from_sources({f"{m}.py": "" for m in "abcd"})
+    groups = {m: [m] for m in "abcd"}
+    may = {"a": ["b"], "b": ["a"], "c": ["d"], "d": ["c"]}
+    renders = {
+        layers(tree, rule="l", groups=dict(reversed(groups.items())), may_import=dict(order)).render()
+        for order in (may.items(), reversed(may.items()))
+    }
+    assert len(renders) == 1, renders
+
+
 def test_an_import_of_an_ungrouped_module_under_the_tree_root_fails():
     tree = Tree.from_sources({**SIFTD_LIKE, "app/cli/x.py": "import app.vanished.thing\n"})
     report = layers(tree, rule="layers", groups=GROUPS, may_import=MAY)
     assert report.keys("UNGROUPED") == {"app.cli.x -> app.vanished.thing"}
+
+
+def test_ungrouped_import_findings_are_one_per_edge_and_never_for_a_tied_module():
+    twice = "import app.vanished.thing\ndef f():\n    import app.vanished.thing\n"
+    tree = Tree.from_sources({**SIFTD_LIKE, "app/cli/x.py": twice, "app/cli/y.py": "import app.storage.db\n"})
+    report = layers(
+        tree, rule="layers", groups={**GROUPS, "dup": ["app.storage.db"], "db": ["app.storage.db"]}, may_import=MAY
+    )
+    assert [f.key for f in report.findings if f.kind == "UNGROUPED"] == ["app.cli.x -> app.vanished.thing"]
+    assert "app.storage.db" in report.keys("DECLARATION")
 
 
 def test_layers_require_every_computed_import_to_be_declared():
