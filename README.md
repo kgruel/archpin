@@ -220,9 +220,9 @@ Parts of ratchets come from siftd at commit `692be278`.
 | ratchets | siftd | How |
 |---|---|---|
 | `_tree.literal_text` | `tests/architecture/support.py` `literal_text` | The body is copied unchanged. The docstring is shortened to drop references to siftd's tests, and ruff reflowed one expression at 120 columns. |
-| `_tree.docstring_ids` | `tests/architecture/support.py` `docstring_ids` | The body is copied unchanged. The docstring is shortened, and `@cache` is dropped because a `Tree` parses each file once. |
-| `_tree._traverse` | `tests/architecture/support.py` `sites_by_function` | Rewritten. Scopes are qualnames instead of bare function names, and descent is explicit. |
-| `_tree.Tree._module_edges` | `tests/architecture/import_graph.py` `imported_modules` | Rewritten. It adds import kinds, `TYPE_CHECKING`, literal dynamic imports, and `from pkg import sub` resolution. |
+| `_tree.docstring_ids` | `tests/architecture/support.py` `docstring_ids` | The body is copied unchanged. The docstring is shortened. (siftd's `@cache` sits on `parsed_sources`, which has no counterpart: a `Tree` parses each file once.) |
+| `_tree._traverse` | `tests/architecture/support.py` `sites_by_function` | Rewritten. Scopes are qualnames instead of bare function names, descent is explicit, and the walk keeps its own stack. |
+| `_tree.Tree._module_edges` | `tests/architecture/import_graph.py` `imported_modules` | Rewritten. It adds import kinds, `TYPE_CHECKING`, literal dynamic imports (with `__import__`'s `fromlist`), and `from pkg import sub` resolution. |
 
 ## Licence
 
