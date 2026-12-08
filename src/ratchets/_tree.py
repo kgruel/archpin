@@ -232,7 +232,7 @@ class Tree:
                 if isinstance(raw, bytes):  # as Python reads a source file: its PEP 263 coding cookie, else UTF-8
                     source = _decode(raw, tokenize.detect_encoding(io.BytesIO(raw).readline)[0])
                 parsed: ast.Module | None = ast.parse(source, filename=path)
-            except (SyntaxError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
+            except (SyntaxError, ValueError, RecursionError) as exc:  # UnicodeDecodeError is a ValueError
                 parsed = None
                 line = getattr(exc, "lineno", None) or 0
                 problems.append(
@@ -411,27 +411,22 @@ def _traverse(mod: _Module, on_node: Callable[[ast.AST, Scope, Kind, int], bool]
             scopes[qualname] = Scope(mod.name, mod.path, qualname, mod.source, mod.docstrings)
         return scopes[qualname]
 
-    def accept(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
+    # An explicit stack, not recursion: valid source can nest deeper than Python's recursion limit.
+    top = scope_for(MODULE_SCOPE)
+    stack: list[tuple[ast.AST, Scope, Kind, int]] = [(c, top, "eager", 1) for c in ast.iter_child_nodes(mod.tree)]
+    stack.reverse()
+    while stack:
+        node, scope, kind, line = stack.pop()
         line = getattr(node, "lineno", None) or line
-        if on_node(node, scope, kind, line):
-            descend(node, scope, kind, line)
-
-    def descend(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
+        if not on_node(node, scope, kind, line):
+            continue
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             qualname = node.name if scope.qualname == MODULE_SCOPE else f"{scope.qualname}.{node.name}"
             inner: Kind = kind if kind == "typing" or isinstance(node, ast.ClassDef) else "lazy"
-            children(node, scope_for(qualname), inner, line)
+            below = [(c, scope_for(qualname), inner, line) for c in ast.iter_child_nodes(node)]
         elif isinstance(node, ast.If) and is_type_checking(node.test):
-            accept(node.test, scope, kind, line)
-            for stmt in node.body:
-                accept(stmt, scope, "typing", line)
-            for stmt in node.orelse:
-                accept(stmt, scope, kind, line)
+            below = [(node.test, scope, kind, line)]
+            below += [(s, scope, "typing", line) for s in node.body] + [(s, scope, kind, line) for s in node.orelse]
         else:
-            children(node, scope, kind, line)
-
-    def children(node: ast.AST, scope: Scope, kind: Kind, line: int) -> None:
-        for child in ast.iter_child_nodes(node):
-            accept(child, scope, kind, line)
-
-    children(mod.tree, scope_for(MODULE_SCOPE), "eager", 1)
+            below = [(c, scope, kind, line) for c in ast.iter_child_nodes(node)]
+        stack.extend(reversed(below))

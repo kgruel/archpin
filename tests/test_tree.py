@@ -225,6 +225,19 @@ def test_a_relative_import_past_the_top_is_unresolvable_on_every_rule():
     }
 
 
+def test_deep_valid_source_is_walked_and_source_too_deep_for_python_is_unparsable():
+    chain = "x = " + " + ".join(["go()"] * 2000) + "\n"
+    elifs = (
+        "if a:\n    pass\n" + "".join(f"elif a == {i}:\n    pass\n" for i in range(500)) + "else:\n    import deep\n"
+    )
+    too_deep = "x = " + " + ".join(["a"] * 20000) + "\n"  # ast.parse itself gives up
+    tree = Tree.from_sources({"chain.py": chain, "elifs.py": elifs, "too_deep.py": too_deep})
+    assert [e.target for e in tree.edges()] == ["deep"]
+    report = sites(tree, call_to("go"), rule="r", fix="")
+    assert report.found == {"chain::<module>[go]": 2000}
+    assert report.keys("UNPARSABLE") == {"too_deep.py"}
+
+
 def test_duplicate_module_names_are_refused():
     with pytest.raises(ValueError, match="module 'p.m'"):
         Tree.from_sources({"p/m.py": "", "p/m/__init__.py": ""})

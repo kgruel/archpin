@@ -91,6 +91,7 @@ These hold for every rule, and the tests in `tests/` check them.
 - **Nothing is imported or run.** Reading a package means `ast.parse` and nothing else.
 - **There is one walk.** Every rule sees the same tree through the same traversal.
   - The traversal is built on `ast.iter_child_nodes`, so it cannot skip a grammar field by omission.
+  - It keeps its own stack, so source nested deeper than Python's recursion limit is still walked.
   - A test derives every statement list in the `ast` grammar and plants an import and a call in each one.
 - **A scope is a qualname.**
   - A node belongs to the innermost enclosing def or class (`Cls.meth`, `outer.inner`), or to `<module>`.
