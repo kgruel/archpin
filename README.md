@@ -58,7 +58,7 @@ pytest and run under any runner.
 
 | Name | What it is |
 |---|---|
-| `Tree.load(*packages, repo=)` | Parses every `.py` under each package directory. Paths are kept relative to `repo`. |
+| `Tree.load(*packages, repo=)` | Parses every `.py` file under each package directory, decoded as Python decodes it (a PEP 263 coding cookie, else UTF-8). Paths are kept relative to `repo`. |
 | `Tree.from_sources({path: text})` | A tree from source text. Keys are POSIX paths relative to the import root: `pkg/__init__.py` is `pkg`, and `pkg/mod.py` is `pkg.mod`. |
 | `Tree.modules`, `Tree.lines(code=False)`, `Tree.edges(kinds)`, `Tree.hits(match, within=, exclude=)` | The parsed modules, the line count of each path, the import edges, and the matcher hits. `lines()` counts physical lines. `lines(code=True)` counts only lines that hold code: blank and comment-only lines are left out, and docstrings count. |
 | `Edge`, `Hit`, `Scope`, `Kind`, `RUNTIME`, `ALL` | Edge and hit records, and the scope a matcher sees. The import kinds are `eager`, `lazy`, `typing` and `dynamic`; `RUNTIME` is every kind except `typing`. |
@@ -114,7 +114,7 @@ These hold for every rule, and the tests in `tests/` check them.
   - That tells it apart from `from urllib import request`.
 - **Labels are always part of keys**, `per="module"` keys included, so two labels never merge.
 - **ratchets is loud about what it cannot see.**
-  - A source that does not parse is an `UNPARSABLE` finding on every rule, and no allowlist can hold it.
+  - A source that does not decode or parse is an `UNPARSABLE` finding on every rule, and no allowlist can hold it.
   - A computed import is a site that no edge can describe. Computed imports are:
     - `import_module(name)` or `__import__(name)` with a non-literal name;
     - a relative `import_module`;

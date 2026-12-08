@@ -194,6 +194,11 @@ def matches(pattern: str, module: str) -> bool:
     return module == pattern
 
 
+def _decode(data: bytes, encoding: str, errors: str = "strict") -> str:
+    """Bytes as text with universal newlines, as `open()` reads a source file."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding, errors=errors).read()
+
+
 def physical_lines(source: str) -> int:
     return source.count("\n") + (1 if source and not source.endswith("\n") else 0)
 
@@ -214,16 +219,20 @@ def code_lines(source: str) -> int:
 class Tree:
     """Every Python source of one or more packages, parsed once."""
 
-    def __init__(self, files: Iterable[tuple[str, str, str]]) -> None:
-        """Build from (module, path, source) triples; use `load` or `from_sources`."""
+    def __init__(self, files: Iterable[tuple[str, str, str | bytes]]) -> None:
+        """Build from (module, path, source) triples, the source as text or as a file's bytes; use `load` or
+        `from_sources`."""
         by_name: dict[str, _Module] = {}
         problems: list[Problem] = []
-        for name, path, source in files:
+        for name, path, raw in files:
             if name in by_name:
                 raise ValueError(f"module {name!r} comes from both {by_name[name].path} and {path}")
+            source = raw if isinstance(raw, str) else _decode(raw, "utf-8", "replace")  # if the bytes do not decode
             try:
+                if isinstance(raw, bytes):  # as Python reads a source file: its PEP 263 coding cookie, else UTF-8
+                    source = _decode(raw, tokenize.detect_encoding(io.BytesIO(raw).readline)[0])
                 parsed: ast.Module | None = ast.parse(source, filename=path)
-            except (SyntaxError, ValueError) as exc:
+            except (SyntaxError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
                 parsed = None
                 line = getattr(exc, "lineno", None) or 0
                 problems.append(
@@ -254,13 +263,13 @@ class Tree:
             package = Path(package).resolve()
             if not package.is_dir():
                 raise ValueError(f"{package} is not a package directory")
-            for file in sorted(p for p in package.rglob("*.py") if "__pycache__" not in p.parts):
+            for file in sorted(p for p in package.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts):
                 parts = file.relative_to(package).with_suffix("").parts
                 if parts[-1] == "__init__":
                     parts = parts[:-1]
                 name = ".".join((package.name, *parts))
                 path = file.relative_to(Path(repo).resolve()).as_posix()
-                files.append((name, path, file.read_text(encoding="utf-8")))
+                files.append((name, path, file.read_bytes()))
         return cls(files)
 
     @classmethod

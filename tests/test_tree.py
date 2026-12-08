@@ -65,6 +65,20 @@ def test_load_keys_paths_relative_to_the_repo(tmp_path):
     }
 
 
+def test_load_reads_sources_as_python_does_and_undecodable_bytes_are_unparsable(tmp_path):
+    pkg = tmp_path / "pkg"
+    (pkg / "folder.py").mkdir(parents=True)  # a directory, not a source
+    (pkg / "__init__.py").write_bytes(b"\xef\xbb\xbfx = 1\r\ny = 2\r\n")  # BOM and CRLF
+    (pkg / "latin.py").write_bytes("# -*- coding: latin-1 -*-\nname = 'café'\n".encode("latin-1"))
+    (pkg / "corrupt.py").write_bytes(b"x = '\xff'\n")
+    tree = Tree.load(pkg, repo=tmp_path)
+    assert tree.modules == {"pkg", "pkg.latin", "pkg.corrupt"}
+    assert tree.lines() == {"pkg/__init__.py": 2, "pkg/latin.py": 2, "pkg/corrupt.py": 1}
+    report = sites(tree, literal("café", label="cafe"), rule="r", fix="")
+    assert report.found == {"pkg.latin::<module>[cafe]": 1}
+    assert report.keys("UNPARSABLE") == {"pkg/corrupt.py"}, report.render()
+
+
 def test_kinds_eager_lazy_typing_dynamic():
     tree = Tree.from_sources(
         {
