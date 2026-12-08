@@ -53,9 +53,10 @@ def _count(hits: list[Hit], per: str) -> tuple[dict[str, int], dict[str, str]]:
 
 
 def _unresolved(
-    tree: Tree, rule: str, allow: Allow, within: Iterable[str] = (), exclude: Iterable[str] = ()
+    tree: Tree, rule: str, allow: Allow, kinds: frozenset[Kind], within: Iterable[str] = (), exclude: Iterable[str] = ()
 ) -> tuple[dict[str, int], list[Finding]]:
-    found, where = _count(tree.hits(COMPUTED_IMPORT, within=within, exclude=exclude), "scope")
+    """Computed imports held against `allow`; those under `if TYPE_CHECKING:` only when `kinds` has typing."""
+    found, where = _count(tree._hits(COMPUTED_IMPORT, within, exclude, typing="typing" in kinds), "scope")
     findings = ledger(
         found,
         rule=rule,
@@ -150,7 +151,7 @@ def imports(
             where.setdefault(key, f"{edge.path}:{edge.line}")
     findings += ledger(found, rule=rule, fix=fix, allow=allow, where=where)
     if unresolved is not None or only is not None:
-        computed, computed_findings = _unresolved(tree, rule, unresolved or Allow(), within, exclude)
+        computed, computed_findings = _unresolved(tree, rule, unresolved or Allow(), kinds, within, exclude)
         found.update(computed)
         findings += computed_findings
     return Report(rule, len(selected), tuple(sort_findings(findings)), found)
@@ -171,8 +172,8 @@ def layers(
     Group patterns: `a.b` is exactly that module, `a.b.*` is it and everything below; an exact
     pattern beats a subtree, a deeper subtree beats a shallower one. An ungrouped module fails, as
     does an import of an ungrouped module under the tree's own top-level packages. The group graph
-    must be acyclic. Every computed import in the tree must be declared in `unresolved`, because no
-    edge can say what it reaches.
+    must be acyclic. Every computed import of the given `kinds` must be declared in `unresolved`,
+    because no edge can say what it reaches.
     """
     findings = _problems(tree, rule)
     groups = {g: tuple(p) for g, p in groups.items()}
@@ -283,7 +284,7 @@ def layers(
         fix="route the import through a group the source may import; if the source group truly needs the target "
         "group, that is a layering decision: add it to may_import",
     )
-    computed, computed_findings = _unresolved(tree, rule, unresolved)
+    computed, computed_findings = _unresolved(tree, rule, unresolved, kinds)
     found.update(computed)
     findings += computed_findings
     return Report(rule, len(tree.modules), tuple(sort_findings(findings)), found)

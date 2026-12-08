@@ -294,6 +294,12 @@ class Tree:
 
     def hits(self, match: Matcher | MatchFn, *, within: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[Hit]:
         """Every node `match` labels, in the selected modules (all of them when `within` is empty)."""
+        return self._hits(match, within, exclude, typing=True)
+
+    def _hits(
+        self, match: Matcher | MatchFn, within: Iterable[str], exclude: Iterable[str], *, typing: bool
+    ) -> list[Hit]:
+        """`hits()`, leaving out `if TYPE_CHECKING:` bodies (and everything in them) unless `typing`."""
         from ._match import as_matcher
 
         matcher = as_matcher(match)
@@ -301,6 +307,8 @@ class Tree:
         for mod in self._select(within, exclude):
 
             def on_node(node: ast.AST, scope: Scope, kind: Kind, line: int, mod: _Module = mod) -> bool:
+                if kind == "typing" and not typing:
+                    return False
                 labels = _labels(matcher.find(node, scope))
                 found.extend(Hit(mod.name, scope.qualname, label, mod.path, line) for label in labels)
                 return matcher.descend or not labels
@@ -358,10 +366,11 @@ class Tree:
                 take(base, [alias.name for alias in node.names])
             elif isinstance(node, ast.Call) and (target := dynamic_target(node)) is not None:
                 module, names = target
+                dynamic: Kind = "typing" if kind == "typing" else "dynamic"  # under TYPE_CHECKING it never runs
                 if names:
-                    take(module, names, "dynamic")
+                    take(module, names, dynamic)
                 else:
-                    edge(module, None, "dynamic")
+                    edge(module, None, dynamic)
             return True
 
         _traverse(mod, on_node)

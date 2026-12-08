@@ -98,7 +98,8 @@ These hold for every rule, and the tests in `tests/` check them.
 - **There are four import kinds.**
   - `eager`: module level and class bodies.
   - `lazy`: inside a def.
-  - `typing`: the body of `if TYPE_CHECKING:`. Its `else` branch keeps the outer kind.
+  - `typing`: the body of `if TYPE_CHECKING:`, defs in it included. Its `else` branch keeps the outer kind.
+    A dynamic import there is `typing` too, because it never runs.
   - `dynamic`: `import_module("a.b")` or `__import__("a.b")` with a literal absolute name.
     `__import__("a", fromlist=["b"])` with a literal `fromlist` is read as `from a import b`.
 - **Relative imports are resolved.**
@@ -121,6 +122,7 @@ These hold for every rule, and the tests in `tests/` check them.
     - any `spec_from_file_location`;
     - a rename of any of those three.
   - `layers()` requires every computed import to be declared in `unresolved=`. `imports()` requires the same when `only=` is given.
+    A computed import under `if TYPE_CHECKING:` counts only when the rule's `kinds` include `typing`.
 - **A rename is a site**, because calls made through the new name cannot be seen.
   - `from importlib import import_module as im` is a `COMPUTED_IMPORT` site.
   - `from numpy import frombuffer as fb` is a `call_to("frombuffer")` site.

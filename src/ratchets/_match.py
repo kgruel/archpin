@@ -115,6 +115,7 @@ def _computed_import(node: ast.AST, scope: Scope) -> str | None:
 
 
 COMPUTED_IMPORT = Matcher(_computed_import, descend=True)
-"""An import no edge can describe: `import_module`/`__import__` with a non-literal or relative target, any
-`spec_from_file_location`, and any rename of those three (`from importlib import import_module as
-_im`), whose calls cannot be seen. Labelled by the function's name."""
+"""An import no edge can describe: `import_module`/`__import__` with a non-literal or relative target,
+`__import__` with a level, a non-literal fromlist or `*`/`**` arguments, any `spec_from_file_location`, and
+any rename of those three (`from importlib import import_module as _im`), whose calls cannot be seen.
+Labelled by the function's name."""

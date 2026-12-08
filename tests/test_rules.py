@@ -2,7 +2,7 @@
 
 import pytest
 
-from ratchets import ALL, Allow, Exempt, Tree, call_to, imports, layers, sites
+from ratchets import ALL, RUNTIME, Allow, Exempt, Tree, call_to, imports, layers, sites
 
 SIFTD_LIKE = {
     "app/__init__.py": "from app.api import run\n",
@@ -218,3 +218,22 @@ def test_kinds_select_which_edges_a_rule_sees():
     tree = Tree.from_sources({"m.py": "if TYPE_CHECKING:\n    import bad\n"})
     imports(tree, rule="r", within=["m"], forbid=["bad"], fix="").check()
     assert imports(tree, rule="r", within=["m"], forbid=["bad"], kinds=ALL, fix="").keys() == {"m -> bad"}
+
+
+def test_dynamic_and_computed_imports_under_type_checking_never_run():
+    source = (
+        "import importlib\nif TYPE_CHECKING:\n    importlib.import_module('bad')\n    importlib.import_module(name)\n"
+    )
+    tree = Tree.from_sources({"m.py": source})
+    assert [(e.target, e.kind) for e in tree.edges(ALL) if e.target == "bad"] == [("bad", "typing")]
+
+    def pure(kinds):
+        return imports(tree, rule="r", within=["m"], only=["m"], kinds=kinds, fix="")
+
+    def layered(kinds):
+        return layers(tree, rule="l", groups={"m": ["m"]}, may_import={}, kinds=kinds)
+
+    pure(RUNTIME).check()
+    layered(RUNTIME).check()
+    assert pure(ALL).keys() == {"m -> bad", "m::<module>[import_module]"}
+    assert layered(ALL).keys() == {"m::<module>[import_module]"}
