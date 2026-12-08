@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import sys
 import tempfile
-import tomllib
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +13,6 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-import ratchets
 from ratchets import (
     ALL,
     COMPUTED_IMPORT,
@@ -24,6 +22,7 @@ from ratchets import (
     Exempt,
     Kind,
     Matcher,
+    Report,
     Tree,
     call_to,
     imports,
@@ -35,7 +34,6 @@ from ratchets import (
 )
 from ratchets._ledger import KINDS
 
-REPO = Path(__file__).resolve().parents[1]
 FAST = settings(max_examples=50, deadline=None)
 
 
@@ -99,13 +97,14 @@ CTX_SPECS: tuple[tuple[tuple[str, ...], str, str, Kind], ...] = (
 
 EXTERNAL_MODS = ("json", "urllib", "urllib.parse", "urllib.request", "httpx", "ext", "ext.sub", "ext.bad", "app.ghost")
 PARENT_EXTS = ("urllib", "ext")
-PARENT_SYMS = ("parse", "request", "sub", "bad", "sym", "*")
+PARENT_SYMS = ("parse", "request", "sub", "bad", "sym")
 
 COMPUTED_CALLS: tuple[tuple[str, str], ...] = (
     ("importlib.import_module(dyn_name)", "import_module"),
     ("importlib.import_module('.rel', __package__)", "import_module"),
     ("__import__(dyn_name)", "__import__"),
     ("__import__('app', level=1)", "__import__"),
+    ("__import__('app', globals(), locals(), (), 1)", "__import__"),
     ("__import__('app', *args)", "__import__"),
     ("__import__('app', **kw)", "__import__"),
     ("__import__('app', fromlist=names)", "__import__"),
@@ -177,7 +176,16 @@ def synth_packages(draw: st.DrawFn) -> SynthPackage:
             headers, indent, scope, ctx_kind = draw(st.sampled_from(CTX_SPECS))
             stmt_kind = draw(
                 st.sampled_from(
-                    ["abs_import", "self_import", "abs_from", "ext_from", "rel_from", "dyn_literal", "computed"]
+                    [
+                        "abs_import",
+                        "self_import",
+                        "abs_from",
+                        "ext_from",
+                        "star_import",
+                        "rel_from",
+                        "dyn_literal",
+                        "computed",
+                    ]
                 )
             )
             line = len(lines) + len(headers) + 1
@@ -200,6 +208,13 @@ def synth_packages(draw: st.DrawFn) -> SynthPackage:
                 sym = draw(st.sampled_from(PARENT_SYMS))
                 stmt = f"from {base} import {sym}"
                 add_take(mod_name, scope, base, sym, ctx_kind, line)
+            elif stmt_kind == "star_import":
+                # Star imports are module-level in Python; keep context at module scope (eager or typing).
+                headers, indent, scope, ctx_kind = draw(st.sampled_from((CTX_SPECS[0], CTX_SPECS[6])))
+                line = len(lines) + len(headers) + 1
+                base = draw(st.sampled_from(PARENT_EXTS))
+                stmt = f"from {base} import *"
+                add_take(mod_name, scope, base, "*", ctx_kind, line)
             elif stmt_kind == "rel_from" and pkg_parts:
                 level = draw(st.integers(min_value=1, max_value=len(pkg_parts)))
                 base_root = _ref_resolve_relative(spec.package, level, "")
@@ -460,7 +475,7 @@ def test_imports_rule_matches_reference_oracle(
     only = tuple(only_choices) if mode in ("only", "both") else None
     unresolved = Allow() if pass_unresolved else None
 
-    def run(*, allow: Allow = Allow(), unres: Allow | None = unresolved) -> ratchets.Report:
+    def run(*, allow: Allow = Allow(), unres: Allow | None = unresolved) -> Report:
         return imports(
             tree,
             rule="imp",
@@ -490,6 +505,8 @@ def test_imports_rule_matches_reference_oracle(
     assert report.examined == len(selected)
     assert dict(report.found) == {**edge_found, **comp_found}
     assert report.keys("NEW") == set(edge_found) | set(comp_found)
+    assert [KINDS.index(f.kind) for f in report.findings] == sorted(KINDS.index(f.kind) for f in report.findings)
+    assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
 
     if selected:
         allow_edges = Allow(
@@ -576,11 +593,13 @@ def test_layers_rule_matches_reference_oracle_and_is_order_independent(
     ungrouped, decls, violations, comp_found, has_cycle = _ref_layers_oracle(pkg, groups, may_import, kinds)
 
     assert report.examined == len(pkg.mods)
-    assert report.keys("UNGROUPED") == ungrouped
+    assert Counter(f.key for f in report.findings if f.kind == "UNGROUPED") == Counter(ungrouped)
     assert report.keys("DECLARATION") == decls
     assert dict(report.found) == {**violations, **comp_found}
     assert report.keys("NEW") == set(violations) | set(comp_found)
     assert bool(report.keys("CYCLE")) == has_cycle
+    assert [KINDS.index(f.kind) for f in report.findings] == sorted(KINDS.index(f.kind) for f in report.findings)
+    assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
 
     if has_cycle:
         cycle_keys = report.keys("CYCLE")
@@ -980,52 +999,3 @@ def test_tree_lines_physical_and_code_match_reference_oracle(
     assert tree._problems == ()
     assert tree.lines(code=False) == {"m.py": len(source.splitlines())}
     assert tree.lines(code=True) == {"m.py": expected_code}
-
-
-# --- Temporary carry-over until Phase 3 moves these to tests/test_edges.py ---
-
-
-def test_dogfood_the_kit_imports_only_the_standard_library() -> None:
-    tree = Tree.load(REPO / "src" / "ratchets", repo=REPO)
-    imports(
-        tree,
-        rule="stdlib only",
-        within=["ratchets.*"],
-        only=["ratchets"],
-        kinds=ratchets.ALL,
-        fix="ratchets is stdlib-only: it must never import pytest or the code it reads",
-    ).check()
-
-
-def test_surface_is_not_in_v0_1_and_the_floor_is_3_12() -> None:
-    assert not hasattr(ratchets, "surface")
-    project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
-    assert project["requires-python"] == ">=3.12"
-
-
-def test_public_surface_is_exactly_the_shipped_api() -> None:
-    assert sorted(ratchets.__all__) == sorted(
-        [
-            "ALL",
-            "COMPUTED_IMPORT",
-            "RUNTIME",
-            "Allow",
-            "Door",
-            "Edge",
-            "Exempt",
-            "Finding",
-            "Hit",
-            "Kind",
-            "Matcher",
-            "Report",
-            "Scope",
-            "Tree",
-            "call_to",
-            "imports",
-            "layers",
-            "literal",
-            "literal_text",
-            "ref_to",
-            "sites",
-        ]
-    )
