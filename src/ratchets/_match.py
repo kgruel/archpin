@@ -80,7 +80,10 @@ def literal(regex: str | re.Pattern[str], *, label: str) -> Matcher:
 
 
 def ref_to(*names: str) -> Matcher:
-    """Any reference to one of `names`: a bare name, an attribute, or an imported name. Stops at a match."""
+    """Any reference to one of `names`: a bare name, an attribute, or an imported name.
+
+    Descends, so a matched `x.name` still shows `x` and anything inside the receiver.
+    """
     wanted = frozenset(names)
 
     def find(node: ast.AST, scope: Scope) -> str | None:
@@ -94,7 +97,7 @@ def ref_to(*names: str) -> Matcher:
             return None
         return name if name in wanted else None
 
-    return Matcher(find)
+    return Matcher(find, descend=True)
 
 
 def _computed_import(node: ast.AST, scope: Scope) -> str | None:

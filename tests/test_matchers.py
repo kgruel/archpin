@@ -27,6 +27,12 @@ def test_ref_to_sees_names_attributes_and_imports_under_any_alias():
     assert found(source, ref_to("door")) == {"m::<module>[door]": 1, "m::f[door]": 2}
 
 
+def test_ref_to_sees_references_inside_a_matched_attribute():
+    """A matched `x.bar` must not hide `x` itself, or a reference in the receiver's call arguments."""
+    source = "def f():\n    return foo.bar, make(secret).bar, bar.bar\n"
+    assert found(source, ref_to("foo", "bar", "secret")) == {"m::f[foo]": 1, "m::f[bar]": 4, "m::f[secret]": 1}
+
+
 # Fix 3: a matcher may return several labels for one node.
 def test_a_matcher_may_count_one_node_under_several_labels():
     markers = ("mode=ro", "immutable=1")
@@ -41,8 +47,8 @@ def test_a_matcher_may_count_one_node_under_several_labels():
 
 # Fix 3: descent is a visible, settable property of every matcher, built-in or custom.
 def test_descent_is_explicit_on_built_ins_and_settable_on_custom_matchers():
-    assert call_to("f").descend is True and COMPUTED_IMPORT.descend is True
-    assert literal("x", label="x").descend is False and ref_to("x").descend is False
+    assert call_to("f").descend is True and COMPUTED_IMPORT.descend is True and ref_to("x").descend is True
+    assert literal("x", label="x").descend is False
 
     def any_call(node, scope):
         return "call" if isinstance(node, ast.Call) else None
