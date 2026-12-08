@@ -118,6 +118,12 @@ def test_each_planted_violation_is_caught_by_its_rule_alone(planted):
     assert failing == {planted}
 
 
+def test_an_unresolvable_relative_import_is_reported_not_raised():
+    runner = MINI_PAINTED["painted/cli/runner.py"] + "from .... import _x\n"
+    report = ex.private_symbols(Tree.from_sources({**MINI_PAINTED, "painted/cli/runner.py": runner}))
+    assert report.keys() == {"painted.cli.runner -> ...."}
+
+
 def test_the_example_runs_as_a_script(tmp_path, capsys):
     for path, source in MINI_PAINTED.items():
         (tmp_path / "src" / path).parent.mkdir(parents=True, exist_ok=True)

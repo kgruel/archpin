@@ -105,7 +105,10 @@ def _private_import(node: ast.AST, scope: Scope) -> list[str] | None:
     if not isinstance(node, ast.ImportFrom) or (file.startswith("_") and file != "__init__.py"):
         return None
     package = scope.module if file == "__init__.py" else scope.module.rpartition(".")[0]
-    base = resolve_name("." * node.level + (node.module or ""), package)
+    try:
+        base = resolve_name("." * node.level + (node.module or ""), package)
+    except (ImportError, ValueError):  # every rule already reports it as UNRESOLVABLE
+        return None
     return [f"{base}:{a.name}" for a in node.names if a.name.startswith("_") and base not in SHARED_PRIVATES] or None
 
 
