@@ -110,6 +110,22 @@ def test_an_allow_holds_exemptions_only():
     assert [f.kind for f in report.findings] == ["DECLARATION"]
 
 
+def test_doors_hold_doors_only():
+    """An Exempt passed as a door would skip the pin and the blank-why check."""
+    report = Allow().check({"k": 1}, rule="r", fix="", doors={"k": Exempt("", count=1)})  # type: ignore[dict-item]
+    assert [(f.kind, f.key) for f in report.findings] == [("DECLARATION", "k")], report.render()
+
+
+def test_the_two_allowlists_of_a_rule_are_told_apart():
+    """layers() and imports() hold edges against allow= and computed imports against unresolved=."""
+    tree = Tree.from_sources({"m.py": "import importlib\ndef f(n):\n    importlib.import_module(n)\n"})
+    report = layers(tree, rule="r", groups={"m": ["m"]}, may_import={}, allow=Allow(pin=1), unresolved=Allow(pin=1))
+    assert sorted((f.kind, f.where) for f in report.findings if f.kind == "PIN") == [
+        ("PIN", "allowlist"),
+        ("PIN", "unresolved allowlist"),
+    ]
+
+
 def test_a_key_cannot_be_both_debt_and_a_door():
     report = Allow(pin=1, entries={"k": Exempt("x")}).check({"k": 1}, rule="r", fix="", doors={"k": Door()})
     assert [f.kind for f in report.findings] == ["DECLARATION"]

@@ -115,8 +115,10 @@ def ledger(
     doors: Mapping[str, Door] | None = None,
     where: Mapping[str, str] | None = None,
     notes: Mapping[str, str] | None = None,
+    allowlist: str = "allowlist",
 ) -> list[Finding]:
-    """Findings for `found` against `allow` and `doors`. `notes` adds rule-specific detail per key."""
+    """Findings for `found` against `allow` and `doors`. `notes` adds rule-specific detail per key; `allowlist`
+    names `allow` where a finding points at it."""
     doors = doors or {}
     where = where or {}
     notes = notes or {}
@@ -133,19 +135,19 @@ def ledger(
             add(
                 "DECLARATION",
                 key,
-                "allowlist",
+                allowlist,
                 f"entry is {type(entry).__name__}, not Exempt",
                 "an Allow holds Exempt entries only; a permanent owner is a Door, passed as doors=",
             )
             continue
         total += entry.count
         if entry.count < 1:
-            add("DECLARATION", key, "allowlist", f"Exempt.count is {entry.count}", "a count is at least 1")
+            add("DECLARATION", key, allowlist, f"Exempt.count is {entry.count}", "a count is at least 1")
         if not entry.why.strip():
             add(
                 "BLANK_WHY",
                 key,
-                "allowlist",
+                allowlist,
                 "the exemption gives no reason",
                 "write why this site is legitimate in Exempt(why=...)",
             )
@@ -153,16 +155,25 @@ def ledger(
         add(
             "PIN",
             f"pin {allow.pin}",
-            "allowlist",
+            allowlist,
             f"pin is {allow.pin}, the entries' counts sum to {total}",
             f"set pin={total}: pin is the sum of every Exempt.count, so growth is a second, explicit edit",
         )
     for key, door in sorted(doors.items()):
+        if not isinstance(door, Door):
+            add(
+                "DECLARATION",
+                key,
+                "doors",
+                f"entry is {type(door).__name__}, not Door",
+                "doors= holds Door entries only; debt is an Exempt in an Allow",
+            )
+            continue
         if key in entries:
             add(
                 "DECLARATION",
                 key,
-                "allowlist and doors",
+                f"{allowlist} and doors",
                 "declared both as an Exempt and as a Door",
                 "a site is either debt (Exempt) or its permanent owner (Door), not both",
             )
@@ -174,7 +185,7 @@ def ledger(
         at = where.get(key) or "found population"
         exempt = entries.get(key)
         door = doors.get(key)
-        if door is not None:
+        if isinstance(door, Door):
             if n == 0:
                 add(
                     "MISSING_DOOR",
@@ -197,7 +208,7 @@ def ledger(
                 add(
                     "VANISHED",
                     key,
-                    "allowlist",
+                    allowlist,
                     f"declared {exempt.count} ({exempt.why.strip() or 'no reason'}), found 0",
                     f"delete the entry and lower pin {allow.pin} -> {pin_after}",
                 )
@@ -218,7 +229,7 @@ def ledger(
                     f"declared {exempt.count}, found {n}",
                     f"lower count {exempt.count} -> {n} and pin {allow.pin} -> {pin_after}",
                 )
-        elif exempt is None and n:
+        elif exempt is None and door is None and n:
             add(
                 "NEW",
                 key,

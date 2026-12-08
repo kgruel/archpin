@@ -64,6 +64,7 @@ def _unresolved(
         where=where,
         fix="this import is invisible to the rule: import the module literally, or declare the site in unresolved= "
         "with why it cannot break the rule",
+        allowlist="unresolved allowlist",
     )
     return found, findings
 
