@@ -171,6 +171,25 @@ def test_allow_only_imports_require_computed_imports_to_be_declared():
     pure(Allow(pin=1, entries={"pkg.parse::load[__import__]": Exempt("plugin hook")})).check()
 
 
+def test_dunder_import_with_a_fromlist_cannot_slip_past_layers_or_forbid():
+    cli = "def f(kw):\n    __import__('pkg', None, None, ['storage'])\n    __import__('pkg', fromlist=['storage'])\n"
+    tree = Tree.from_sources({"pkg/__init__.py": "", "pkg/storage.py": "", "pkg/cli.py": cli})
+    assert imports(tree, rule="r", within=["pkg.cli"], forbid=["pkg.storage"], fix="").keys() == {
+        "pkg.cli -> pkg.storage"
+    }
+    groups = {"cli": ["pkg.cli"], "root": ["pkg"], "storage": ["pkg.storage"]}
+    report = layers(tree, rule="l", groups=groups, may_import={"cli": ["root"]})
+    assert report.keys() == {"pkg.cli -> pkg.storage"}
+    # Unpacked arguments may carry a fromlist or a level: computed, so layers() wants it declared.
+    tree = Tree.from_sources(
+        {"pkg/__init__.py": "", "pkg/storage.py": "", "pkg/cli.py": cli + "    __import__('pkg', **kw)\n"}
+    )
+    assert layers(tree, rule="l", groups=groups, may_import={"cli": ["root"]}).keys("NEW") == {
+        "pkg.cli -> pkg.storage",
+        "pkg.cli::f[__import__]",
+    }
+
+
 def test_forbid_only_imports_check_computed_imports_only_when_asked():
     tree = Tree.from_sources({"m.py": "def load(p):\n    __import__(p)\n"})
 

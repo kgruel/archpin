@@ -100,6 +100,7 @@ These hold for every rule, and the tests in `tests/` check them.
   - `lazy`: inside a def.
   - `typing`: the body of `if TYPE_CHECKING:`. Its `else` branch keeps the outer kind.
   - `dynamic`: `import_module("a.b")` or `__import__("a.b")` with a literal absolute name.
+    `__import__("a", fromlist=["b"])` with a literal `fromlist` is read as `from a import b`.
 - **Relative imports are resolved.**
   - `from pkg import sub` reaches `pkg.sub` when that is a module in the tree.
   - A relative import that reaches past the top of its package is an `UNRESOLVABLE` finding.
@@ -114,8 +115,9 @@ These hold for every rule, and the tests in `tests/` check them.
 - **ratchets is loud about what it cannot see.**
   - A source that does not parse is an `UNPARSABLE` finding on every rule, and no allowlist can hold it.
   - A computed import is a site that no edge can describe. Computed imports are:
-    - `import_module(name)` with a non-literal name;
+    - `import_module(name)` or `__import__(name)` with a non-literal name;
     - a relative `import_module`;
+    - `__import__` with a `level`, a non-literal `fromlist`, or `*`/`**` arguments;
     - any `spec_from_file_location`;
     - a rename of any of those three.
   - `layers()` requires every computed import to be declared in `unresolved=`. `imports()` requires the same when `only=` is given.

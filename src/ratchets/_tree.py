@@ -158,19 +158,32 @@ def called_name(func: ast.expr) -> str | None:
     return None
 
 
-def dynamic_target(call: ast.Call) -> str | None:
-    """The module a literal `import_module("a.b")` or `__import__("a.b")` imports; None when it is computed.
+def _text(node: ast.AST | None) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
-    A relative or level-carrying call counts as computed: it is classified, never chased.
+
+def dynamic_target(call: ast.Call) -> tuple[str, tuple[str, ...]] | None:
+    """What a literal `import_module("a.b")` or `__import__("a.b", ...)` imports: the module, and the names a
+    literal `fromlist` takes from it (as `from a.b import x` would). None when that is computed.
+
+    A relative name, a `level`, a non-literal `fromlist`, or `*`/`**` arguments make the call computed: it is
+    classified, never chased.
     """
-    if called_name(call.func) not in DYNAMIC_IMPORTERS or not call.args:
+    called, name = called_name(call.func), _text(call.args[0] if call.args else None)
+    if called not in DYNAMIC_IMPORTERS or not name or name.startswith("."):
         return None
-    first = call.args[0]
-    if not isinstance(first, ast.Constant) or not isinstance(first.value, str) or first.value.startswith("."):
+    if called == "import_module":
+        return name, ()
+    keywords = {k.arg: k.value for k in call.keywords}
+    if len(call.args) > 4 or {"level", None} & keywords.keys() or any(isinstance(a, ast.Starred) for a in call.args):
         return None
-    if len(call.args) > 4 or any(k.arg == "level" for k in call.keywords):
+    fromlist = call.args[3] if len(call.args) == 4 else keywords.get("fromlist")
+    if fromlist is None or isinstance(fromlist, ast.Constant) and fromlist.value is None:
+        return name, ()
+    if not isinstance(fromlist, ast.List | ast.Tuple):
         return None
-    return first.value or None
+    names = tuple(n for n in map(_text, fromlist.elts) if n is not None)
+    return (name, names) if len(names) == len(fromlist.elts) else None
 
 
 def matches(pattern: str, module: str) -> bool:
@@ -315,6 +328,14 @@ class Tree:
             def edge(target: str, name: str | None, edge_kind: Kind = kind) -> None:
                 found.append(Edge(mod.name, scope.qualname, target, name, edge_kind, mod.path, line))
 
+            def take(base: str, names: Iterable[str], edge_kind: Kind = kind) -> None:
+                """`from base import name`: an edge to `base.name` when that is a module of the tree."""
+                for name in names:
+                    if f"{base}.{name}" in self.modules:
+                        edge(f"{base}.{name}", None, edge_kind)
+                    else:
+                        edge(base, name, edge_kind)
+
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     edge(alias.name, None)
@@ -333,16 +354,13 @@ class Tree:
                         )
                     )
                     return True
-                for alias in node.names:
-                    child = f"{base}.{alias.name}"
-                    if child in self.modules:
-                        edge(child, None)
-                    else:
-                        edge(base, alias.name)
-            elif isinstance(node, ast.Call):
-                target = dynamic_target(node)
-                if target is not None:
-                    edge(target, None, "dynamic")
+                take(base, [alias.name for alias in node.names])
+            elif isinstance(node, ast.Call) and (target := dynamic_target(node)) is not None:
+                module, names = target
+                if names:
+                    take(module, names, "dynamic")
+                else:
+                    edge(module, None, "dynamic")
             return True
 
         _traverse(mod, on_node)

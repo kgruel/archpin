@@ -94,6 +94,31 @@ def test_kinds_eager_lazy_typing_dynamic():
     assert sites(tree, COMPUTED_IMPORT, rule="c", fix="").found == {"p.m::f[import_module]": 1}
 
 
+def test_dunder_import_reaches_its_literal_fromlist_and_anything_else_is_computed():
+    """`__import__("pkg", fromlist=["storage"])` executes `from pkg import storage`; it is not an import of pkg."""
+    source = (
+        "def literal():\n"
+        "    __import__('pkg.a')\n"
+        "    __import__('pkg', globals(), locals(), ['storage', 'thing'])\n"
+        "    __import__('pkg', fromlist=('storage',))\n"
+        "    __import__('pkg', fromlist=None)\n"
+        "def computed(kw, rest, names):\n"
+        "    __import__('pkg', fromlist=names)\n"
+        "    __import__('pkg', **kw)\n"
+        "    __import__('pkg', *rest)\n"
+        "    __import__('pkg', globals(), locals(), (), 1)\n"
+        "    __import__('pkg', level=1)\n"
+    )
+    tree = Tree.from_sources({"pkg/__init__.py": "", "pkg/a.py": "", "pkg/storage.py": "", "m.py": source})
+    assert edges_of(tree) == {
+        ("m", "literal", "pkg.a", None, "dynamic"),
+        ("m", "literal", "pkg.storage", None, "dynamic"),
+        ("m", "literal", "pkg", "thing", "dynamic"),
+        ("m", "literal", "pkg", None, "dynamic"),
+    }
+    assert sites(tree, COMPUTED_IMPORT, rule="c", fix="").found == {"m::computed[__import__]": 5}
+
+
 def test_a_def_inside_type_checking_stays_typing():
     """A def or method under `if TYPE_CHECKING:` never runs, so its imports are not lazy."""
     source = (
