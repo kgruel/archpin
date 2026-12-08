@@ -32,7 +32,18 @@ def test_from_sources_keys_are_posix_paths_that_decide_package_or_module():
     assert tree.lines() == {"pkg/__init__.py": 2, "pkg/mod.py": 2, "pkg/sibling.py": 0}
 
 
-@pytest.mark.parametrize("bad", ["/abs/mod.py", "pkg\\mod.py", "pkg/mod.txt", "../mod.py", "__init__.py"])
+def test_only_a_file_named_init_is_a_package():
+    tree = Tree.from_sources(
+        {"pkg/__init__.py": "", "pkg/my__init__.py": "from . import sibling\n", "pkg/sibling.py": ""}
+    )
+    assert edges_of(tree) == {("pkg.my__init__", "<module>", "pkg.sibling", None, "eager")}
+
+
+BAD_KEYS = ["/abs/mod.py", "pkg\\mod.py", "pkg/mod.txt", "../mod.py", "__init__.py"]
+DEGENERATE_KEYS = [".py", "./mod.py", "pkg//mod.py", "pkg/./mod.py", "pkg/.py", "pkg/a.b.py"]
+
+
+@pytest.mark.parametrize("bad", BAD_KEYS + DEGENERATE_KEYS)
 def test_from_sources_rejects_keys_that_are_not_relative_posix_module_paths(bad):
     with pytest.raises(ValueError):
         Tree.from_sources({bad: ""})

@@ -236,7 +236,8 @@ class Tree:
                     )
                 )
             docstrings = frozenset(docstring_ids(parsed)) if parsed is not None else frozenset()
-            by_name[name] = _Module(name, path, source, path.endswith("__init__.py"), parsed, docstrings)
+            is_package = path.rpartition("/")[2] == "__init__.py"
+            by_name[name] = _Module(name, path, source, is_package, parsed, docstrings)
         self._modules = dict(sorted(by_name.items()))
         self.modules: frozenset[str] = frozenset(self._modules)
         self._edges: list[Edge] = []
@@ -271,9 +272,9 @@ class Tree:
         """
         files = []
         for path, source in sources.items():
-            if not path.endswith(".py") or path.startswith("/") or "\\" in path or ".." in path.split("/"):
-                raise ValueError(f"from_sources keys are relative POSIX paths ending in .py, got {path!r}")
-            parts = path[: -len(".py")].split("/")
+            parts = path.removesuffix(".py").split("/")
+            if not path.endswith(".py") or "\\" in path or any(not part or "." in part for part in parts):
+                raise ValueError(f"from_sources keys are relative POSIX paths of .py modules, got {path!r}")
             if parts[-1] == "__init__":
                 parts = parts[:-1]
             if not parts:
