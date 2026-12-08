@@ -94,6 +94,17 @@ def test_kinds_eager_lazy_typing_dynamic():
     assert sites(tree, COMPUTED_IMPORT, rule="c", fix="").found == {"p.m::f[import_module]": 1}
 
 
+def test_a_def_inside_type_checking_stays_typing():
+    """A def or method under `if TYPE_CHECKING:` never runs, so its imports are not lazy."""
+    source = (
+        "if TYPE_CHECKING:\n    def f():\n        import t\n    class C:\n        def g(self):\n            import u\n"
+    )
+    assert edges_of(Tree.from_sources({"m.py": source})) == {
+        ("m", "f", "t", None, "typing"),
+        ("m", "C.g", "u", None, "typing"),
+    }
+
+
 def test_nested_attribution_is_by_qualname_so_two_classes_methods_do_not_collide():
     tree = Tree.from_sources(
         {

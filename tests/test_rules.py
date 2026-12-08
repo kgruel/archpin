@@ -58,6 +58,13 @@ def test_layer_declarations_are_checked():
     assert len(report.keys("CYCLE")) == 1
 
 
+def test_a_group_listing_itself_is_not_a_cycle():
+    report = layers(
+        Tree.from_sources(SIFTD_LIKE), rule="layers", groups=GROUPS, may_import={**MAY, "api": ["api", "storage"]}
+    )
+    assert report.findings == (), report.render()
+
+
 def test_an_import_of_an_ungrouped_module_under_the_tree_root_fails():
     tree = Tree.from_sources({**SIFTD_LIKE, "app/cli/x.py": "import app.vanished.thing\n"})
     report = layers(tree, rule="layers", groups=GROUPS, may_import=MAY)
@@ -72,6 +79,15 @@ def test_layers_require_every_computed_import_to_be_declared():
     assert report.keys("NEW") == {"app.api.lazy::get[import_module]"}
     declared = Allow(pin=1, entries={"app.api.lazy::get[import_module]": Exempt("names come from a literal table")})
     layers(tree, rule="layers", groups=GROUPS, may_import=MAY, unresolved=declared).check()
+
+
+def test_report_found_includes_the_computed_imports_a_rule_audits():
+    tree = Tree.from_sources(
+        {**SIFTD_LIKE, "app/api/lazy.py": "import importlib\ndef get(n):\n    return importlib.import_module(n)\n"}
+    )
+    key = "app.api.lazy::get[import_module]"
+    assert key in layers(tree, rule="layers", groups=GROUPS, may_import=MAY).found
+    assert key in imports(tree, rule="pure", within=["app.api.*"], only=["app"], fix="").found
 
 
 # Fix 2: stream-archiver's resolution table (hackernews/tests/architecture/test_imports.py:168-186),

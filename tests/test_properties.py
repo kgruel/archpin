@@ -83,6 +83,13 @@ def test_the_corpus_exercises_every_finding_kind():
     assert kinds == set(KINDS)
 
 
+def test_findings_come_in_report_order():
+    """What the reader must fix first comes first: KINDS order, not alphabetical."""
+    for report in corpus_reports():
+        order = [KINDS.index(f.kind) for f in report.findings]
+        assert order == sorted(order), report.render()
+
+
 # Invariant 3.
 def test_every_finding_says_where_and_how_to_fix_it():
     for report in corpus_reports():

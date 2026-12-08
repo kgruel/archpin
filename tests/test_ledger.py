@@ -55,7 +55,8 @@ STATES = {
     "blank why": (1, Exempt("  "), 1, None, "BLANK_WHY"),
     "missing door": (0, None, 0, Door(), "MISSING_DOOR"),
     "door clean": (1, None, 0, Door(), None),
-    "door count": (2, None, 0, Door(), "COUNT_UP"),
+    "door count up": (2, None, 0, Door(), "COUNT_UP"),
+    "door count down": (1, None, 0, Door(count=2), "COUNT_DOWN"),
 }
 
 # An import edge counts once per (source, target), so no edge key can be found twice; and only
@@ -63,12 +64,7 @@ STATES = {
 NOT_APPLICABLE = {
     (run_imports, "count up"),
     (run_layers, "count up"),
-    (run_imports, "door count"),
-    (run_layers, "door count"),
-    (run_imports, "missing door"),
-    (run_layers, "missing door"),
-    (run_imports, "door clean"),
-    (run_layers, "door clean"),
+    *((rule, state) for rule in (run_imports, run_layers) for state in STATES if state.startswith(("door", "missing"))),
 }
 
 
@@ -117,6 +113,13 @@ def test_an_allow_holds_exemptions_only():
 def test_a_key_cannot_be_both_debt_and_a_door():
     report = Allow(pin=1, entries={"k": Exempt("x")}).check({"k": 1}, rule="r", fix="", doors={"k": Door()})
     assert [f.kind for f in report.findings] == ["DECLARATION"]
+
+
+def test_a_count_below_one_is_a_declaration_error():
+    zero = Allow(pin=0, entries={"k": Exempt("legit", count=0)}).check({}, rule="r", fix="")
+    assert zero.keys("DECLARATION") == {"k"}, zero.render()
+    door = Allow().check({"d": 1}, rule="r", fix="", doors={"d": Door(count=0)})
+    assert door.keys("DECLARATION") == {"d"}, door.render()
 
 
 def test_cap_and_file_lines_are_not_part_of_the_kit():

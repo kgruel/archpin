@@ -103,3 +103,9 @@ def test_call_to_ignores_identity_re_exports_and_counts_real_renames():
     tree = Tree.from_sources({"p/__init__.py": source, "p/renderer.py": "", "p/doors.py": ""})
     report = sites(tree, call_to("Renderer", "open_db"), rule="r", fix="")
     assert report.found == {"p::<module>[open_db]": 1}
+
+
+def test_a_dotted_import_is_renamed_only_when_its_last_part_changes():
+    source = "import pkg.open_db as od\nimport pkg.open_db as open_db\n"
+    assert found(source, call_to("open_db")) == {"m::<module>[open_db]": 1}
+    assert found(source, ref_to("open_db")) == {"m::<module>[open_db]": 2}
