@@ -1,8 +1,8 @@
-"""Projecting ratchets keys onto the keys siftd's own helpers produce, so populations can be compared.
+"""Projecting archpin keys onto the keys siftd's own helpers produce, so populations can be compared.
 
 siftd's `sites_by_function` keys a site by (path under src/siftd, innermost *function* name): a
 class does not rebind the scope, so a method is its bare name and a class-body statement belongs
-to whatever encloses the class. ratchets keys by qualname. The projection below is exact in one
+to whatever encloses the class. archpin keys by qualname. The projection below is exact in one
 direction (qualname -> siftd scope), and siftd's collisions (two classes' `render`) merge counts.
 """
 
@@ -11,7 +11,7 @@ from collections import Counter
 from functools import cache
 from pathlib import Path
 
-from ratchets import Hit
+from archpin import Hit
 
 
 def rel(path: str) -> str:

@@ -6,7 +6,7 @@ docstrings do. The test fails when the tree grows past the ceiling, and also whe
 without the ceiling following it down.
 """
 
-from ratchets import Tree
+from archpin import Tree
 
 CEILING = 68_613  # code lines in src/siftd/**/*.py at 692be278 (83,807 physical)
 

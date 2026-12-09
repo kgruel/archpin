@@ -8,7 +8,7 @@ import test_port_imports as port
 from conftest import load_tree, originals
 from siftd_keys import rel
 
-from ratchets import COMPUTED_IMPORT, Matcher, layers, sites
+from archpin import COMPUTED_IMPORT, Matcher, layers, sites
 
 CAUGHT = (AssertionError, pytest.fail.Exception)
 
@@ -20,7 +20,7 @@ def test_the_module_graph_is_siftds_own(siftd_root, tree):
         if edge.target.split(".")[0] == "siftd" and edge.target != edge.module:
             ours[edge.module].add(edge.target)
     assert ours == graph
-    # Approved difference: ratchets also sees literal dynamic imports. siftd has none.
+    # Approved difference: archpin also sees literal dynamic imports. siftd has none.
     assert [e for e in tree.edges() if e.kind == "dynamic"] == []
 
 
@@ -50,7 +50,7 @@ def test_every_cross_group_edge_has_the_same_groups(siftd_root, tree):
 def test_the_group_table_is_siftds_less_its_stale_entry(siftd_root, tree):
     mod = originals(siftd_root, "test_imports")["test_imports"]
     assert mod.ALLOWED_DEPS == port.ALLOWED_DEPS
-    # Approved difference: siftd maps `tool_query`, which names no module; ratchets fails a pattern
+    # Approved difference: siftd maps `tool_query`, which names no module; archpin fails a pattern
     # that matches nothing, so the port drops it.
     assert {**port.TOP_GROUPS, "tool_query": "utilities"} == {**mod.MODULE_GROUPS, "cli": "cli"}
     assert not any(m == "siftd.tool_query" or m.startswith("siftd.tool_query.") for m in tree.modules)

@@ -1,7 +1,7 @@
 """Ports of three shrink-only allowlist rules (siftd 692be278): test_event_order.py,
 test_default_index_resolution.py and test_price_resolution.py's SQL half.
 
-Each holds a population of sites against reasoned exemptions. ratchets fails a new site, a site
+Each holds a population of sites against reasoned exemptions. archpin fails a new site, a site
 that vanished (staleness), a count that moved, and a pin that does not equal the counts' sum, so
 siftd's separate stale-entry and only-shrinks tests dissolve into the one check.
 """
@@ -9,7 +9,7 @@ siftd's separate stale-entry and only-shrinks tests dissolve into the one check.
 import ast
 import re
 
-from ratchets import Allow, Exempt, Scope, Tree, literal, literal_text, sites
+from archpin import Allow, Exempt, Scope, Tree, literal, literal_text, sites
 
 # --- One definition of event order (test_event_order.py) ---------------------------------------
 # `ORDER BY [alias.]timestamp`, also as a later key (`ORDER BY a.conversation_id, a.timestamp`).

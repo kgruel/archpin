@@ -1,4 +1,4 @@
-"""Hypothesis property tests and differential oracles for ratchets."""
+"""Hypothesis property tests and differential oracles for archpin."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ratchets import (
+from archpin import (
     ALL,
     COMPUTED_IMPORT,
     RUNTIME,
@@ -32,7 +32,7 @@ from ratchets import (
     ref_to,
     sites,
 )
-from ratchets._ledger import KINDS
+from archpin._ledger import KINDS
 
 FAST = settings(max_examples=50, deadline=None)
 

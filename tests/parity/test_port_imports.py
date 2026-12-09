@@ -1,4 +1,4 @@
-"""Port of siftd tests/architecture/test_imports.py (692be278) onto ratchets: the static rules.
+"""Port of siftd tests/architecture/test_imports.py (692be278) onto archpin: the static rules.
 
 Layered groups, the module graph is acyclic, adapters and ingestion never import httpx, and
 sqlite3.connect lives in storage/ and the adapter SDK. (The fetch-registry test runs siftd code
@@ -7,7 +7,7 @@ and stays a plain test in siftd.)
 
 from graphlib import TopologicalSorter
 
-from ratchets import Allow, Door, Exempt, Matcher, Tree, imports, layers, sites
+from archpin import Allow, Door, Exempt, Matcher, Tree, imports, layers, sites
 
 # Architecture groups (layered, lowest -> highest), unchanged from siftd.
 ALLOWED_DEPS: dict[str, list[str]] = {

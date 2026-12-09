@@ -1,12 +1,21 @@
 [project]
-name = "ratchets"
+name = "archpin"
 version = "0.1.0"
-description = "Architecture ratchets for Python test suites: parse a package once, find where a property occurs, and hold that population against an exact allowlist that only shrinks"
+description = "AST-based architecture invariants and exact shrink-only debt pins for Python test suites"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Kyle Gruel", email = "kylegruel@gmail.com" }]
 requires-python = ">=3.12"
 dependencies = []
+keywords = [
+    "architecture",
+    "ast",
+    "dependencies",
+    "invariants",
+    "layers",
+    "static-analysis",
+    "testing",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -18,6 +27,11 @@ classifiers = [
     "Topic :: Software Development :: Testing",
     "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://github.com/kgruel/archpin"
+Repository = "https://github.com/kgruel/archpin"
+Issues = "https://github.com/kgruel/archpin/issues"
 
 [dependency-groups]
 dev = [
@@ -32,7 +46,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ratchets"]
+packages = ["src/archpin"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,6 +60,5 @@ select = ["E", "F", "I", "UP"]
 ignore = ["E501"]
 
 [tool.ty.rules]
-# Same setting as siftd's pyproject: the parity lane imports siftd's own test
-# helpers at run time, from a checkout the type checker cannot see.
+# The opt-in parity lane imports test helpers from an external checkout at run time.
 unresolved-import = "ignore"

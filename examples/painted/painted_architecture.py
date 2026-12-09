@@ -1,4 +1,4 @@
-"""painted's architecture ratchets, written on ratchets.
+"""painted's architecture rules, written on archpin.
 
 A port of the rule-shaped tests in painted's `tests/unit/test_architecture_invariants.py`
 (layer boundaries, the two flag-free modules, runtime dependencies, private sibling symbols,
@@ -15,7 +15,7 @@ import sys
 from importlib.util import resolve_name
 from pathlib import Path
 
-from ratchets import ALL, Allow, Exempt, Matcher, Report, Scope, Tree, imports, sites
+from archpin import ALL, Allow, Exempt, Matcher, Report, Scope, Tree, imports, sites
 
 
 def load(repo: Path) -> Tree:

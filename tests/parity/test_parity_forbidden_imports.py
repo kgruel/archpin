@@ -1,7 +1,7 @@
 """The forbidden-import tests against their port.
 
 Population: every import of a siftd module from cli/ and serve/. siftd's walker sees the absolute
-ones; ratchets sees those and the relative ones. The relative imports are the whole difference,
+ones; archpin sees those and the relative ones. The relative imports are the whole difference,
 and that difference is the bug the review confirmed (four walkers keyed on `node.module`).
 """
 
@@ -12,7 +12,7 @@ import test_port_forbidden_imports as port
 from conftest import load_tree, originals
 from siftd_keys import rel
 
-from ratchets import ALL, imports
+from archpin import ALL, imports
 
 CAUGHT = (AssertionError, pytest.fail.Exception)
 SUBDIRS = ("cli", "serve")

@@ -5,7 +5,7 @@ import test_port_allowlists as port
 from conftest import load_tree, originals
 from siftd_keys import by_function
 
-from ratchets import literal
+from archpin import literal
 
 CAUGHT = (AssertionError, pytest.fail.Exception)
 

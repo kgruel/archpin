@@ -1,4 +1,4 @@
-"""The parity lane: siftd's own architecture tests against their ports onto ratchets.
+"""The parity lane: siftd's own architecture tests against their ports onto archpin.
 
 Opt-in. Every test here is skipped unless SIFTD_SRC (a siftd checkout) and FROZEN (the frozen
 snapshot) are set. FROZEN is part of the lane's contract shared with the other libraries; this
@@ -20,7 +20,7 @@ from types import ModuleType
 
 import pytest
 
-from ratchets import Tree
+from archpin import Tree
 
 SIFTD_SRC = os.environ.get("SIFTD_SRC")
 FROZEN = os.environ.get("FROZEN")

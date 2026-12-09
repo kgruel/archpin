@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-import ratchets
-from ratchets import (
+import archpin
+from archpin import (
     ALL,
     COMPUTED_IMPORT,
     Allow,
@@ -34,19 +34,19 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def test_dogfood_the_kit_imports_only_the_standard_library() -> None:
-    tree = Tree.load(REPO / "src" / "ratchets", repo=REPO)
+    tree = Tree.load(REPO / "src" / "archpin", repo=REPO)
     imports(
         tree,
         rule="stdlib only",
-        within=["ratchets.*"],
-        only=["ratchets"],
+        within=["archpin.*"],
+        only=["archpin"],
         kinds=ALL,
-        fix="ratchets is stdlib-only: it must never import pytest or the code it reads",
+        fix="archpin is stdlib-only: it must never import pytest or the code it reads",
     ).check()
 
 
 def test_public_api_surface_and_python_floor() -> None:
-    assert sorted(ratchets.__all__) == sorted(
+    assert sorted(archpin.__all__) == sorted(
         [
             "ALL",
             "COMPUTED_IMPORT",
@@ -72,7 +72,7 @@ def test_public_api_surface_and_python_floor() -> None:
         ]
     )
     for cut in ("surface", "Cap", "file_lines"):
-        assert not hasattr(ratchets, cut)
+        assert not hasattr(archpin, cut)
     project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
     assert project["requires-python"] == ">=3.12"
     assert call_to("f").descend is True
@@ -232,7 +232,7 @@ def test_deep_valid_source_is_walked_and_recursion_limit_source_is_unparsable() 
     elifs = (
         "if a:\n    pass\n" + "".join(f"elif a == {i}:\n    pass\n" for i in range(500)) + "else:\n    import deep\n"
     )
-    too_deep = "x = " + " + ".join(["a"] * 20000) + "\n"
+    too_deep = "x = " + " + ".join(["a"] * 100_000) + "\n"  # exceeds ast.parse recursion/C-stack limit on 3.12-3.14
     tree = Tree.from_sources({"chain.py": chain, "elifs.py": elifs, "too_deep.py": too_deep})
     assert [e.target for e in tree.edges()] == ["deep"]
     report = sites(tree, call_to("go"), rule="r", fix="")
@@ -297,7 +297,7 @@ def test_human_readable_formatting_and_scope_source_contract() -> None:
     source = '"""doc"""\nclass K:\n    def f(self):\n        "fdoc"\n        return "text"\n'
     seen: list[tuple[str, str, str, bool, str | None]] = []
 
-    def spy(node: ast.AST, scope: ratchets.Scope) -> None:
+    def spy(node: ast.AST, scope: archpin.Scope) -> None:
         if isinstance(node, ast.Constant):
             seen.append(
                 (

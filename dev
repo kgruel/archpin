@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unified development harness for ratchets
+# Unified development harness for archpin
 # Usage: ./dev <command> [options]
 #
 # Commands are discovered from scripts/*.sh
@@ -36,7 +36,7 @@ get_description() {
 }
 
 usage() {
-    echo -e "${BOLD}ratchets development harness${NC}"
+    echo -e "${BOLD}archpin development harness${NC}"
     echo ""
     echo -e "${BOLD}Usage:${NC} ./dev <command> [options]"
     echo ""

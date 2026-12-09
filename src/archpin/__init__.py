@@ -1,10 +1,8 @@
-"""ratchets: architecture ratchets for pytest.
+"""archpin: AST-based architecture invariants and exact shrink-only debt pins.
 
 Parse a package once (`Tree`), find where a property occurs (by import edge or by matcher), and
 hold that population against an exact, reasoned allowlist that only shrinks (`Allow`). Stdlib
 only; it never imports pytest or the code it reads. `Report.check()` raises AssertionError.
-
-"ratchets" is a working name, not a settled one.
 """
 
 from ._ledger import Allow, Door, Exempt, Finding, Report

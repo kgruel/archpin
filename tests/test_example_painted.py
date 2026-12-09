@@ -1,4 +1,4 @@
-"""The non-siftd consumer: painted's architecture ratchets (examples/painted), exercised two ways.
+"""The non-siftd consumer: painted's architecture rules (examples/painted), exercised two ways.
 
 Always: on a small planted tree with painted's shape, where every rule is clean and each planted
 violation is caught by exactly the rule that owns it. With PAINTED_REPO set to a painted checkout:
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from ratchets import Tree
+from archpin import Tree
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "painted" / "painted_architecture.py"
 

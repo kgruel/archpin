@@ -1,13 +1,13 @@
 """Port of the forbidden-import tests in siftd test_hard_rules.py (TestServeRouteBoundary, 692be278).
 
 siftd's walkers read `node.module`, so a relative import (`from ..storage import x`) was invisible
-to all of them; ratchets resolves it. The `# arch: allow-*` suppression comments (used at zero
+to all of them; archpin resolves it. The `# arch: allow-*` suppression comments (used at zero
 sites) are gone: a legitimate exception is an Exempt with its reason.
 """
 
 import pytest
 
-from ratchets import ALL, Tree, imports
+from archpin import ALL, Tree, imports
 
 API = "go through siftd.api, which owns connection lifecycle, retries and the Operation IR"
 

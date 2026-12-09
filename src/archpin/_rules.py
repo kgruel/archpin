@@ -155,7 +155,7 @@ def imports(
         name = edge.target
         if edge.name is not None and any(e.startswith(edge.target + ".") for e in entries):
             name = f"{edge.target}.{edge.name}"
-        # `from pkg import *` can bind any module below pkg, and ratchets does not read `__all__`.
+        # `from pkg import *` can bind any module below pkg, and archpin does not read `__all__`.
         star = edge.name == "*" and any(e.startswith(edge.target + ".") for e in forbid)
         allowed = (
             not star

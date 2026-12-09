@@ -7,7 +7,7 @@ quietly gain the other URI flag. Both populations are permanent owners (doors), 
 
 import ast
 
-from ratchets import Door, Scope, Tree, call_to, literal_text, sites
+from archpin import Door, Scope, Tree, call_to, literal_text, sites
 
 DECODERS = {
     "siftd.storage.embeddings::_EmbeddingCache._load_locked[frombuffer]": Door(),

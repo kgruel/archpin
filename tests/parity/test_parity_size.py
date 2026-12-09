@@ -1,7 +1,7 @@
 """The size ceiling's population is siftd's own enumeration of its sources.
 
 siftd has no file-size test to compare verdicts with, so "caught by both" cannot apply: the
-original side here is `support.source_files()`, the one place siftd's ratchets enumerate the tree.
+original side here is `support.source_files()`, the one place siftd's architecture tests enumerate the tree.
 """
 
 import pytest
