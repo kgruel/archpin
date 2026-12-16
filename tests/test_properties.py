@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -773,6 +774,23 @@ def test_ledger_shrink_only_perturbation_laws(
         ) == {k}
         if c > 1:
             assert allow.check({**found, k: c - 1}, rule="r", fix="fix", doors=doors).keys("COUNT_DOWN") == {k}
+
+
+@pytest.mark.xfail(strict=True, reason="ROADMAP N1: MISSING_DOOR's fix assumes the owner moved")
+@FAST
+@given(
+    door_counts=st.dictionaries(st.sampled_from(["d0", "d1", "d2"]), st.integers(min_value=1, max_value=4), min_size=1),
+    data=st.data(),
+)
+def test_missing_door_fix_names_a_location_not_a_cause(door_counts: dict[str, int], data: st.DataObject) -> None:
+    """A door found 0 times may have moved or never existed; the fix offers both edits and no verdict."""
+    gone = data.draw(st.sampled_from(sorted(door_counts)))
+    found = {k: c for k, c in door_counts.items() if k != gone}
+    doors = {k: Door(count=c) for k, c in door_counts.items()}
+    (missing,) = Allow().check(found, rule="r", fix="fix", doors=doors).findings
+    assert missing.kind == "MISSING_DOOR" and missing.key == gone
+    assert "vacuous" not in missing.fix
+    assert "if the owner moved" in missing.fix and "create it" in missing.fix
 
 
 # ---------------------------------------------------------------------------
