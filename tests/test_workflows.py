@@ -5,8 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[1]
 WORKFLOWS = REPO / ".github" / "workflows"
 
@@ -17,7 +15,6 @@ def _dev_check_commands() -> set[str]:
     return {command.strip() for command in re.findall(r"run_uv ((?:[a-z-]+ )+?)(?:src|tests)/", scripts)}
 
 
-@pytest.mark.xfail(strict=True, reason="LIB-17: CI does not run ruff format --check")
 def test_ci_runs_every_check_dev_check_runs() -> None:
     commands = _dev_check_commands()
     assert {"ty check", "ruff check", "ruff format --check", "pytest"} <= commands, commands

@@ -150,13 +150,13 @@ here](docs/guide.md#not-here-and-where-it-lives-instead) table. Two more:
   |---|---|---|
   | ty | `src/ tests/ examples/` (`scripts/lint.sh:10`) | whole project |
   | ruff check | `src/ tests/ examples/` | `.` |
-  | ruff format --check | yes (`scripts/lint.sh:16`) | **no** |
+  | ruff format --check | yes (`scripts/lint.sh:16`) | yes, on this branch |
   | pytest | `tests/` | `testpaths = ["tests"]` |
   | Python | 3.12 only: `run_uv` hard-codes `--python 3.12` (`scripts/lib/dev.sh:36`) | 3.12, 3.13, 3.14 |
   | Parity lane | opt-in, `./dev parity` | not run |
 
   The simplest parity is for CI to run `./dev check`. That needs `run_uv` to take the interpreter as a parameter.
-  Undecided.
+  Undecided. Until then `tests/test_workflows.py` fails when `./dev check` runs a tool that CI does not.
 - **Python floor.** `requires-python = ">=3.12"` (`pyproject.toml:9`), classifiers list 3.12 to 3.14, and ruff targets
   `py312`. Locally only 3.12 runs, so CI alone exercises 3.13 and 3.14.
 - **Publish state.**

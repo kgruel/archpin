@@ -31,6 +31,9 @@ jobs:
       - name: Lint
         run: uv run --python ${{ matrix.python-version }} ruff check .
 
+      - name: Format
+        run: uv run --python ${{ matrix.python-version }} ruff format --check .
+
       - name: Type check
         run: uv run --python ${{ matrix.python-version }} ty check
 
