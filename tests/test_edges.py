@@ -261,6 +261,18 @@ def test_selection_and_imports_declaration_edges() -> None:
     assert imports(tree, rule="r", within=["p.m"], fix="").keys("DECLARATION") == {"imports()"}
 
 
+@pytest.mark.xfail(strict=True, reason="ROADMAP N3: Report.render() prints the pre-rename word")
+def test_dogfood_no_message_uses_the_pre_rename_name() -> None:
+    """The package was renamed from `ratchet` (3f846dc); no string it prints may still say so."""
+    tree = Tree.load(REPO / "src" / "archpin", repo=REPO)
+    sites(
+        tree,
+        literal(r"(?i)\bratchet\b", label="pre-rename name"),
+        rule="no pre-rename name",
+        fix="say archpin, or name the rule",
+    ).check()
+
+
 def test_human_readable_formatting_and_scope_source_contract() -> None:
     # Report.render() header/indent pin and Report.check() raising exact render().
     rep = Allow().check({"k": 1}, rule="r", fix="do the thing")
