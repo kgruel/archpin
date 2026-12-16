@@ -9,7 +9,6 @@ import textwrap
 import tomllib
 from pathlib import Path
 
-import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -57,7 +56,6 @@ REFS = st.one_of(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="the guard reads GITHUB_REF_NAME, so a branch named v<version> passes")
 @settings(max_examples=25, deadline=None)
 @given(ref_type=st.sampled_from(["tag", "branch"]), name=REFS)
 @example(ref_type="branch", name=f"v{VERSION}")
