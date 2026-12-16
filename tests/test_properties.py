@@ -434,6 +434,20 @@ def test_tree_load_from_disk_matches_from_sources(pkg: SynthPackage) -> None:
         assert loaded.lines() == in_mem.lines()
 
 
+@FAST
+@given(pkg=synth_packages(), as_bytes=st.booleans())
+def test_tree_from_files_matches_from_sources(pkg: SynthPackage, as_bytes: bool) -> None:
+    """`Tree(files)` is a supported entry point: the same triples give the same tree as `from_sources`."""
+    files = [
+        (m.name, m.path, pkg.sources[m.path].encode() if as_bytes else pkg.sources[m.path]) for m in pkg.mods.values()
+    ]
+    built, in_mem = Tree(files), Tree.from_sources(pkg.sources)
+    assert built.modules == in_mem.modules
+    assert built.edges(ALL) == in_mem.edges(ALL)
+    assert built.hits(COMPUTED_IMPORT) == in_mem.hits(COMPUTED_IMPORT)
+    assert built.lines() == in_mem.lines()
+
+
 # ---------------------------------------------------------------------------
 # Property 2: imports() differential oracle
 # ---------------------------------------------------------------------------

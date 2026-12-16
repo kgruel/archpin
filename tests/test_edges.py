@@ -186,6 +186,20 @@ def test_duplicate_module_names_and_non_directory_load_are_refused(tmp_path: Pat
         Tree.load(not_a_dir, repo=tmp_path)
 
 
+@pytest.mark.xfail(strict=True, reason="ROADMAP X1: the duplicate-name error names no remedy")
+def test_a_duplicate_module_name_names_the_remedy(tmp_path: Path) -> None:
+    """Several `tests/` packages collide in `Tree.load`; the error says what to do instead."""
+    for root in ("a", "b"):
+        (tmp_path / root / "tests").mkdir(parents=True)
+        (tmp_path / root / "tests" / "conftest.py").write_text("")
+    with pytest.raises(ValueError) as info:
+        Tree.load(tmp_path / "a" / "tests", tmp_path / "b" / "tests", repo=tmp_path)
+    assert str(info.value) == (
+        "module 'tests.conftest' comes from both a/tests/conftest.py and b/tests/conftest.py: "
+        "load them as separate trees, or name the modules with Tree(files)"
+    )
+
+
 def test_load_handles_encoding_bom_pycache_directories_and_corrupt_bytes(tmp_path: Path) -> None:
     pkg = tmp_path / "pkg"
     (pkg / "folder.py").mkdir(parents=True)
