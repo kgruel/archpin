@@ -240,7 +240,7 @@ ORDER_BY_TS = Allow(
 event_order(ORDER_BY_TS).check()
 ```
 
-Do not print `Exempt("TODO")`. `BLANK_WHY` fires only on an empty or whitespace `why` (`_ledger.py:151`), so a
+Do not print `Exempt("TODO")`. `BLANK_WHY` fires only on an empty or whitespace `why` (`_ledger.py:155`), so a
 placeholder ledger passes at once. The printer would then be the accept flag DESIGN.md rules out.
 
 Declare a site found n times as `Exempt(why, count=n)`. The `NEW` fix names the count when n > 1. The default `count=1`
@@ -261,7 +261,7 @@ kinds = {f.kind for f in sites(tree, call_to("go"), rule="r", fix="", allow=defa
 assert kinds == {"COUNT_UP", "PIN"}
 ```
 
-Each fix computes its pin target from the declared pin alone (`_ledger.py:229`), so two `VANISHED` findings name
+Each fix computes its pin target from the declared pin alone (`_ledger.py:233`), so two `VANISHED` findings name
 different targets. Make the entry edits, then take the pin from the next run's `PIN` finding.
 
 Keys are scope-granular by default. Moving a literal from one function to another is `VANISHED` plus `NEW`. Pass
@@ -352,17 +352,17 @@ and `UNRESOLVABLE` (`_rules.py:15-16`), which keeps the suite loud.
 
 | archpin guarantees | Where | Your job |
 |---|---|---|
-| The checked code is parsed, never imported or run | DESIGN.md, Local invariants; `_tree.py:239`, `:277` | Run-time verdicts: transitive third-party loading, "no network under a lock", rebuild determinism |
-| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:138-203`, `:205-264`; `tests/test_properties.py:712-896` | Writing each `why`, and deciding which invariants are real before they become gates |
-| An unparsable source or an unresolvable relative import fails every built-in rule, and no allowlist can hold it | `_rules.py:15-16`; `tests/test_edges.py:219-240` | Running one built-in rule beside any `Allow.check` population (step 8) |
-| A `within`/`exclude`/group pattern that matches nothing, or a selection that leaves nothing, is a `DECLARATION` | `_rules.py:23-52`, `:199-200`; `tests/test_edges.py:261-274` | `forbid=`/`only=` entries and matcher conditions (qualname, receiver) have no such guard. Pin the forbidden module's name (step 3). Anchor a matcher with a `Door` (step 7) |
-| Every grammar field is walked, without recursion | `_tree.py:402-437`; `tests/test_edges.py:89-152`, `:243-254` | Nothing |
-| Findings and keys do not depend on source order | `_ledger.py:110-111`; `_tree.py:260`; `tests/test_properties.py:601` | Nothing |
+| The checked code is parsed, never imported or run | DESIGN.md, Local invariants; `_tree.py:239`, `:278` | Run-time verdicts: transitive third-party loading, "no network under a lock", rebuild determinism |
+| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:142-207`, `:209-268`; `tests/test_properties.py:740-950` | Writing each `why`, and deciding which invariants are real before they become gates |
+| An unparsable source or an unresolvable relative import fails every built-in rule, and no allowlist can hold it | `_rules.py:15-16`; `tests/test_edges.py:220-241` | Running one built-in rule beside any `Allow.check` population (step 8) |
+| A `within`/`exclude`/group pattern that matches nothing, or a selection that leaves nothing, is a `DECLARATION` | `_rules.py:23-52`, `:199-200`; `tests/test_edges.py:262-275` | `forbid=`/`only=` entries and matcher conditions (qualname, receiver) have no such guard. Pin the forbidden module's name (step 3). Anchor a matcher with a `Door` (step 7) |
+| Every grammar field is walked, without recursion | `_tree.py:403-438`; `tests/test_edges.py:90-153`, `:244-255` | Nothing |
+| Findings and keys do not depend on source order | `_ledger.py:110-111`; `_tree.py:261`; `tests/test_properties.py:629` | Nothing |
 | The key grammar is stable, and changing it is a breaking change | DESIGN.md:75-85 | Read `findings`, `keys()` and `found`. Never parse `render()` |
 | Renames of matched calls and of computed importers are sites | `_match.py:38-62`, `:103-117` | Binding resolution, meaning which object a local name refers to (siftd keeps its own) |
-| Relative imports are resolved against the package | `_tree.py:365-380` | Imports that resolve through extra `sys.path` roots (flat `scripts/` layouts) |
+| Relative imports are resolved against the package | `_tree.py:366-381` | Imports that resolve through extra `sys.path` roots (flat `scripts/` layouts) |
 | archpin writes nothing: no lock, baseline, cache or config file | DESIGN.md, On-disk formats; no write call in `src/` | Nothing |
-| Not promised: thread safety (untested, undocumented) or a cost bound (see Cost). No method mutates a built tree, and it holds no lock | `_tree.py:219-331` | Sharing a tree across threads at your own risk |
+| Not promised: thread safety (untested, undocumented) or a cost bound (see Cost). No method mutates a built tree, and it holds no lock | `_tree.py:219-332` | Sharing a tree across threads at your own risk |
 
 ## Integration seams in the two worked consumers
 
@@ -459,8 +459,8 @@ placeholder `why`, and a qualname check that survives a rename.
 
 ## Cost
 
-Import edges are computed once, when the tree is built (`_tree.py:257-260`), so `imports(forbid=)` is nearly free.
-`sites()` walks its selection on every call (`_tree.py:309-331`). `layers()`, and `imports()` given `only=` or
+Import edges are computed once, when the tree is built (`_tree.py:258-261`), so `imports(forbid=)` is nearly free.
+`sites()` walks its selection on every call (`_tree.py:310-332`). `layers()`, and `imports()` given `only=` or
 `unresolved=`, walk again for computed imports (`_rules.py:73`). Nothing is cached between calls.
 
 | Tree | Build | Per `sites()` call | Source |
