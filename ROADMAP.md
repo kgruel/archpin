@@ -1,8 +1,11 @@
 # archpin roadmap
 
-State at `269622e`, tagged `v0.1.0`. Two consumers shape the plan. siftd uses archpin as a dev dependency (eight rules
-plus test-shape ledgers). A second application, a multi-platform project of ten pyprojects, has mapped its rules onto
-archpin but has not adopted it ([docs/guide.md](docs/guide.md#integration-seams-in-the-two-worked-consumers)).
+State at `269622e`, tagged `v0.1.0`. An item whose **Status:** reads "done, unreleased" is fixed on the `wave0` branch
+and waits for 0.1.1; its `path:line` citations still describe `269622e`.
+
+Two consumers shape the plan. siftd uses archpin as a dev dependency (eight rules plus test-shape ledgers). A second
+application, a multi-platform project of ten pyprojects, has mapped its rules onto archpin but has not adopted it
+([docs/guide.md](docs/guide.md#integration-seams-in-the-two-worked-consumers)).
 
 Each item cites the archpin `path:line` it rests on and the failing scenario or consumer need behind it.
 
