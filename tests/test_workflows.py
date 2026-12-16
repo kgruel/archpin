@@ -17,18 +17,39 @@ WORKFLOWS = REPO / ".github" / "workflows"
 
 
 def _dev_check_commands() -> set[str]:
-    """Each tool `./dev check` runs, as `run_uv <tool and subcommand> <paths>` in its scripts."""
+    """Each tool `./dev check` runs: the words after `run_uv` up to its first path, flag value or redirection."""
     scripts = (REPO / "scripts" / "lint.sh").read_text() + (REPO / "scripts" / "check.sh").read_text()
-    return {command.strip() for command in re.findall(r"run_uv ((?:[a-z-]+ )+?)(?:src|tests)/", scripts)}
+    return {" ".join(words.split()) for words in re.findall(r"run_uv((?: -{0,2}[A-Za-z][\w-]*(?=\s|$))+)", scripts)}
+
+
+def _run_lines(workflow: str) -> list[str]:
+    """Every shell line a workflow runs: `run:` values and their block scalars, without YAML or shell comments."""
+    lines: list[str] = []
+    block: int | None = None  # the indent of the `run: |` key whose block is being read
+    for line in workflow.splitlines():
+        indent, text = len(line) - len(line.lstrip()), line.strip()
+        if block is not None and (not text or indent > block):
+            if text and not text.startswith("#"):
+                lines.append(text)
+            continue
+        block = None
+        if text.startswith("#"):
+            continue
+        if run := re.match(r"(?:- )?run:\s*(.*)$", text):
+            if run.group(1) in {"|", "|-", ">", ">-"}:
+                block = indent
+            else:
+                lines.append(run.group(1))
+    return lines
 
 
 def test_ci_runs_every_check_dev_check_runs() -> None:
     commands = _dev_check_commands()
     assert {"ty check", "ruff check", "ruff format --check", "pytest"} <= commands, commands
-    ci = (WORKFLOWS / "ci.yml").read_text()
-    if "./dev check" in ci:
+    runs = _run_lines((WORKFLOWS / "ci.yml").read_text())
+    if any(run.startswith("./dev check") for run in runs):
         return
-    assert {command for command in commands if command not in ci} == set()
+    assert {command for command in commands if not any(command in run for run in runs)} == set(), runs
 
 
 GUARD = re.compile(r"- name: Tag names the project version\n\s+run: \|\n((?:(?: {10}.*)?\n)+)")
