@@ -14,6 +14,7 @@
 - `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.
 - `NEW` fix text names `count=n` when a new site is found n > 1 times, so following it literally gives a clean ledger instead of `COUNT_UP` and `PIN`.
 - `Report.render()` heads the report `archpin '<rule>': ...` instead of the pre-rename `ratchet '<rule>': ...`. Rendered text is not a contract.
+- A wrongly typed declaration field is a `DECLARATION` finding instead of an exception: `Exempt.why` that is not a `str`, and `Exempt.count`, `Door.count` or `Allow.pin` that is not an `int` (a `bool` included). An ill-typed count suspends the `PIN` check until it is an `int`.
 - README: the sample report's path is relative to `repo=` and its module count matches the Quickstart. The `MISSING_DOOR` bullet no longer claims a rule cannot go silently vacuous.
 - DESIGN: the Python floor section states the dependency-marker and parser-grammar limits.
 - This file: 0.1.0 carries its tag date.

@@ -1,6 +1,6 @@
 # archpin API reference
 
-Read from the source at `269622e`. The public surface is `archpin.__all__` (21 names). The submodules `_ledger`,
+Read from the source at `269622e` plus the changes under Unreleased in CHANGELOG.md. The public surface is `archpin.__all__` (21 names). The submodules `_ledger`,
 `_match`, `_rules` and `_tree` are private. `tests/test_docs.py` fails when a name in `__all__` has no heading here,
 when a heading names nothing public, or when a submodule without a leading underscore appears.
 
@@ -276,8 +276,8 @@ Matching is by callee name on any receiver. `imports` and `layers` run it for `u
 
 ## Rules
 
-Each rule returns a `Report`. A malformed declaration is a `DECLARATION` finding, except a wrongly typed `Exempt` field,
-which raises (see `Exempt`). Every rule includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. No allowlist can
+Each rule returns a `Report`. A malformed declaration is a `DECLARATION` finding, a wrongly typed `Exempt`, `Door` or
+`Allow` field included. Every rule includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. No allowlist can
 hold them.
 
 ### `sites`
@@ -353,8 +353,9 @@ Exempt(why: str, count: int = 1, ref: str | None = None)
 
 Debt: a site that may break the rule exactly `count` times, and why. Frozen. `ref` is a pointer for the reader, such as
 a doc. archpin never reads it. `BLANK_WHY` fires only when `why.strip()` is empty. Any other text, `"TODO"` included,
-passes. When a rule reads the entry, a non-`str` `why` raises `AttributeError` and a non-`int` `count` raises
-`TypeError` (ROADMAP.md, N4).
+passes. A non-`str` `why` or a non-`int` `count` (a `bool` included) is a `DECLARATION` when a rule reads the entry. An
+entry whose `count` is not an `int` is left out of the sum and held against nothing, and the `PIN` check waits until
+every count is an `int`.
 
 ### `Door`
 
@@ -402,8 +403,9 @@ The check also reports:
 
 - `PIN` when `pin` is not the sum of every `Exempt` entry's `count`, a count below 1 included.
 - `BLANK_WHY`.
-- `DECLARATION` for an entry that is not an `Exempt`, a door that is not a `Door`, a count below 1, or a key declared
-  both ways.
+- `DECLARATION` for an entry that is not an `Exempt`, a door that is not a `Door`, a count below 1, a key declared both
+  ways, or a wrongly typed field: `Exempt.why` not a `str`, `Exempt.count`, `Door.count` or `pin` not an `int`. A `bool`
+  is not an `int` here. An ill-typed `pin` is keyed `pin`, and the fixes compute their pin edits from the counts' sum.
 
 Each fix computes its pin arithmetic from the declared pin alone, so the pin edits of two findings do not compose. After
 the entry edits, the next run's `PIN` finding gives the total.

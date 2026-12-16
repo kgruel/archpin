@@ -224,7 +224,7 @@ ORDER_BY_TS = Allow(
 event_order(ORDER_BY_TS).check()
 ```
 
-Do not print `Exempt("TODO")`. `BLANK_WHY` fires only on an empty or whitespace `why` (`_ledger.py:146`), so a
+Do not print `Exempt("TODO")`. `BLANK_WHY` fires only on an empty or whitespace `why` (`_ledger.py:151`), so a
 placeholder ledger passes at once. The printer would then be the accept flag DESIGN.md rules out.
 
 Declare a site found n times as `Exempt(why, count=n)`. The `NEW` fix names the count when n > 1. The default `count=1`
@@ -245,7 +245,7 @@ kinds = {f.kind for f in sites(tree, call_to("go"), rule="r", fix="", allow=defa
 assert kinds == {"COUNT_UP", "PIN"}
 ```
 
-Each fix computes its pin target from the declared pin alone (`_ledger.py:206`), so two `VANISHED` findings name
+Each fix computes its pin target from the declared pin alone (`_ledger.py:229`), so two `VANISHED` findings name
 different targets. Make the entry edits, then take the pin from the next run's `PIN` finding.
 
 Keys are scope-granular by default. Moving a literal from one function to another is `VANISHED` plus `NEW`. Pass
@@ -337,11 +337,11 @@ and `UNRESOLVABLE` (`_rules.py:15-16`), which keeps the suite loud.
 | archpin guarantees | Where | Your job |
 |---|---|---|
 | The checked code is parsed, never imported or run | DESIGN.md, Local invariants; `_tree.py:234`, `:272` | Run-time verdicts: transitive third-party loading, "no network under a lock", rebuild determinism |
-| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:143-161`, `:183-239`; `tests/test_properties.py:696-775` | Writing each `why`, and deciding which invariants are real before they become gates |
+| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:138-203`, `:205-264`; `tests/test_properties.py:698-883` | Writing each `why`, and deciding which invariants are real before they become gates |
 | An unparsable source or an unresolvable relative import fails every built-in rule, and no allowlist can hold it | `_rules.py:15-16`; `tests/test_edges.py:206-227` | Running one built-in rule beside any `Allow.check` population (step 8) |
 | A `within`/`exclude`/group pattern that matches nothing, or a selection that leaves nothing, is a `DECLARATION` | `_rules.py:23-52`, `:199-200`; `tests/test_edges.py:248-261` | `forbid=`/`only=` entries and matcher conditions (qualname, receiver) have no such guard. Pin the forbidden module's name (step 3). Anchor a matcher with a `Door` (step 7) |
 | Every grammar field is walked, without recursion | `_tree.py:397-432`; `tests/test_edges.py:89-152`, `:230-241` | Nothing |
-| Findings and keys do not depend on source order | `_ledger.py:105-106`; `_tree.py:255`; `tests/test_properties.py:585` | Nothing |
+| Findings and keys do not depend on source order | `_ledger.py:110-111`; `_tree.py:255`; `tests/test_properties.py:585` | Nothing |
 | The key grammar is stable, and changing it is a breaking change | DESIGN.md:75-85 | Read `findings`, `keys()` and `found`. Never parse `render()` |
 | Renames of matched calls and of computed importers are sites | `_match.py:38-62`, `:103-117` | Binding resolution, meaning which object a local name refers to (siftd keeps its own) |
 | Relative imports are resolved against the package | `_tree.py:360-375` | Imports that resolve through extra `sys.path` roots (flat `scripts/` layouts) |

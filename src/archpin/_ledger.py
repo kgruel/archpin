@@ -102,6 +102,11 @@ class Report:
             raise AssertionError(self.render())
 
 
+def _ill_typed(value: object, kind: type) -> str | None:
+    """The type name of `value` when it is not a `kind`. A bool is never an int here: a count of True is a typo."""
+    return None if isinstance(value, kind) and not isinstance(value, bool) else type(value).__name__
+
+
 def sort_findings(findings: list[Finding]) -> list[Finding]:
     return sorted(findings, key=lambda f: (KINDS.index(f.kind), f.key, f.where, f.detail))
 
@@ -129,7 +134,8 @@ def ledger(
         findings.append(Finding(rule, kind, key, at, f"{detail}; {note}" if note else detail, how))
 
     entries = dict(allow.entries)
-    total = 0
+    counted: dict[str, Exempt] = {}  # the Exempt entries whose count is an int: summed into the pin, held per key
+    uncountable = False
     for key, entry in sorted(entries.items()):
         if not isinstance(entry, Exempt):
             add(
@@ -140,10 +146,9 @@ def ledger(
                 "an Allow holds Exempt entries only; a permanent owner is a Door, passed as doors=",
             )
             continue
-        total += entry.count
-        if entry.count < 1:
-            add("DECLARATION", key, allowlist, f"Exempt.count is {entry.count}", "a count is at least 1")
-        if not entry.why.strip():
+        if bad := _ill_typed(entry.why, str):
+            add("DECLARATION", key, allowlist, f"Exempt.why is {bad}, not str", "write the reason as text in why=")
+        elif not entry.why.strip():
             add(
                 "BLANK_WHY",
                 key,
@@ -151,7 +156,19 @@ def ledger(
                 "the exemption gives no reason",
                 "write why this site is legitimate in Exempt(why=...)",
             )
-    if allow.pin != total:
+        if bad := _ill_typed(entry.count, int):
+            add("DECLARATION", key, allowlist, f"Exempt.count is {bad}, not int", "a count is an int, at least 1")
+            uncountable = True
+            continue
+        counted[key] = entry
+        if entry.count < 1:
+            add("DECLARATION", key, allowlist, f"Exempt.count is {entry.count}", "a count is at least 1")
+    total = sum(entry.count for entry in counted.values())
+    pin = allow.pin
+    if bad := _ill_typed(allow.pin, int):
+        pin = total  # the fixes below compute their pin edits from the sum instead
+        add("DECLARATION", "pin", allowlist, f"pin is {bad}, not int", f"set pin={total}: the sum of every count")
+    elif allow.pin != total and not uncountable:  # an ill-typed count leaves no sum to hold the pin to
         add(
             "PIN",
             f"pin {allow.pin}",
@@ -159,6 +176,7 @@ def ledger(
             f"pin is {allow.pin}, the entries' counts sum to {total}",
             f"set pin={total}: pin is the sum of every Exempt.count, so growth is a second, explicit edit",
         )
+    held: dict[str, Door] = {}  # the doors whose count is an int, held per key
     for key, door in sorted(doors.items()):
         if not isinstance(door, Door):
             add(
@@ -177,15 +195,19 @@ def ledger(
                 "declared both as an Exempt and as a Door",
                 "a site is either debt (Exempt) or its permanent owner (Door), not both",
             )
+        if bad := _ill_typed(door.count, int):
+            add("DECLARATION", key, "doors", f"Door.count is {bad}, not int", "a count is an int, at least 1")
+            continue
+        held[key] = door
         if door.count < 1:
             add("DECLARATION", key, "doors", f"Door.count is {door.count}", "a count is at least 1")
 
     for key in sorted(set(found) | set(entries) | set(doors)):
         n = found.get(key, 0)
         at = where.get(key) or "found population"
-        exempt = entries.get(key)
-        door = doors.get(key)
-        if isinstance(door, Door):
+        exempt = counted.get(key)
+        door = held.get(key)
+        if door is not None:
             if n == 0:
                 add(
                     "MISSING_DOOR",
@@ -203,15 +225,16 @@ def ledger(
                     f"the door is declared {door.count}, found {n}",
                     f"{fix}; if the owner itself changed, set Door(count={n})",
                 )
-        elif isinstance(exempt, Exempt):
-            pin_after = allow.pin + n - exempt.count
+        elif exempt is not None:
+            pin_after = pin + n - exempt.count
+            why = exempt.why.strip() if isinstance(exempt.why, str) else ""
             if n == 0:
                 add(
                     "VANISHED",
                     key,
                     allowlist,
-                    f"declared {exempt.count} ({exempt.why.strip() or 'no reason'}), found 0",
-                    f"delete the entry and lower pin {allow.pin} -> {pin_after}",
+                    f"declared {exempt.count} ({why or 'no reason'}), found 0",
+                    f"delete the entry and lower pin {pin} -> {pin_after}",
                 )
             elif n > exempt.count:
                 add(
@@ -220,7 +243,7 @@ def ledger(
                     at,
                     f"declared {exempt.count}, found {n}",
                     f"{fix}; if every occurrence is legitimate, raise count {exempt.count} -> {n} and pin "
-                    f"{allow.pin} -> {pin_after}",
+                    f"{pin} -> {pin_after}",
                 )
             elif n < exempt.count:
                 add(
@@ -228,15 +251,15 @@ def ledger(
                     key,
                     at,
                     f"declared {exempt.count}, found {n}",
-                    f"lower count {exempt.count} -> {n} and pin {allow.pin} -> {pin_after}",
+                    f"lower count {exempt.count} -> {n} and pin {pin} -> {pin_after}",
                 )
-        elif exempt is None and door is None and n:
+        elif key not in entries and key not in doors and n:
             declare = "Exempt(why=...)" if n == 1 else f"Exempt(why=..., count={n})"
             add(
                 "NEW",
                 key,
                 at,
                 f"found {n}, not declared",
-                f"{fix}; if this site is legitimate, declare {declare} and raise pin {allow.pin} -> {allow.pin + n}",
+                f"{fix}; if this site is legitimate, declare {declare} and raise pin {pin} -> {pin + n}",
             )
     return findings

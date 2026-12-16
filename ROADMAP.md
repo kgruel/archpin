@@ -64,6 +64,9 @@ fix. N1 to N4 are done on this branch, unreleased.
 - **Change:** report `DECLARATION` for a non-`str` `why` or a non-`int` `count`, as for a non-`Exempt` entry.
 - **Severity:** low. `ty` flags both statically.
 - **Sweep:** the `Exempt` entry and the rules preamble in `docs/api.md`.
+- **Status:** done, unreleased. Widened to every declaration field that `ledger()` does arithmetic on: `Door.count` and
+  `Allow.pin` crashed the same way. A `bool` count or pin is a `DECLARATION` too. Pinned by
+  `test_a_malformed_declaration_is_a_finding_not_an_exception`.
 
 ## Next: what a named consumer needs
 

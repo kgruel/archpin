@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -809,7 +808,6 @@ def _ill_typed(value: Any, kind: type) -> bool:
     return not isinstance(value, kind) or isinstance(value, bool)
 
 
-@pytest.mark.xfail(strict=True, reason="ROADMAP N4: a wrongly typed Exempt field raises")
 @FAST
 @given(
     found=st.dictionaries(LEDGER_KEYS, st.integers(min_value=0, max_value=4)),
