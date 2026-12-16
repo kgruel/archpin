@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -791,6 +792,49 @@ def test_missing_door_fix_names_a_location_not_a_cause(door_counts: dict[str, in
     assert missing.kind == "MISSING_DOOR" and missing.key == gone
     assert "vacuous" not in missing.fix
     assert "if the owner moved" in missing.fix and "create it" in missing.fix
+
+
+ILL_TYPED = st.one_of(
+    st.none(),
+    st.booleans(),
+    st.floats(allow_nan=False, allow_infinity=False),
+    st.text(max_size=2),
+    st.binary(max_size=2),
+    st.lists(st.integers(), max_size=1),
+)
+
+
+def _ill_typed(value: Any, kind: type) -> bool:
+    """`bool` is an `int` to Python, but a pin or count of True is a typo, not a number."""
+    return not isinstance(value, kind) or isinstance(value, bool)
+
+
+@pytest.mark.xfail(strict=True, reason="ROADMAP N4: a wrongly typed Exempt field raises")
+@FAST
+@given(
+    found=st.dictionaries(LEDGER_KEYS, st.integers(min_value=0, max_value=4)),
+    whys=st.dictionaries(LEDGER_KEYS, st.one_of(st.just("a reason"), st.just(" "), ILL_TYPED)),
+    counts=st.dictionaries(LEDGER_KEYS, st.one_of(st.integers(min_value=1, max_value=3), ILL_TYPED)),
+    door_counts=st.dictionaries(LEDGER_KEYS, st.one_of(st.integers(min_value=1, max_value=3), ILL_TYPED)),
+    pin=st.one_of(st.integers(min_value=0, max_value=6), ILL_TYPED),
+)
+def test_a_malformed_declaration_is_a_finding_not_an_exception(
+    found: dict[str, int], whys: dict[str, Any], counts: dict[str, Any], door_counts: dict[str, Any], pin: Any
+) -> None:
+    """Every wrongly typed field is a DECLARATION at its key; the check never raises, and well-typed counts that sum
+    to a well-typed pin give no PIN finding whatever else is wrong."""
+    entries = {k: Exempt(whys.get(k, "a reason"), count=counts.get(k, 1)) for k in {*whys, *counts}}
+    doors = {k: Door(count=c) for k, c in door_counts.items() if k not in entries}
+    report = Allow(pin=pin, entries=entries).check(found, rule="r", fix="fix", doors=doors)
+
+    ill = {k for k, e in entries.items() if _ill_typed(e.why, str) or _ill_typed(e.count, int)}
+    ill |= {k for k, d in doors.items() if _ill_typed(d.count, int)}
+    ill |= {"pin"} if _ill_typed(pin, int) else set()
+    assert ill <= report.keys("DECLARATION")
+    assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
+    if not _ill_typed(pin, int) and all(not _ill_typed(e.count, int) for e in entries.values()):
+        assert bool(report.keys("PIN")) == (pin != sum(e.count for e in entries.values()))
+    assert report.render().count("\n") == 4 * len(report.findings)
 
 
 PIN_EDIT = re.compile(r"pin (-?\d+) -> (-?\d+)")
