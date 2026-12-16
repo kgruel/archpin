@@ -115,7 +115,10 @@ A report lists its findings in this order:
 
 ## Python floor
 
-`archpin` requires Python 3.12 or newer. Packages targeting older Python versions can still run `archpin` in a 3.12+ test environment because `archpin` parses source text directly and never imports the target package.
+`archpin` requires Python 3.12 or newer. Packages targeting older Python versions can still run `archpin` in a 3.12+ test environment because `archpin` parses source text directly and never imports the target package. Two limits apply:
+
+- **Declaring it.** If `requires-python` admits 3.11, a plain `archpin` dev dependency fails uv's universal resolution. Declare `archpin; python_version >= '3.12'`. On 3.11 the architecture tests then fail at import unless they skip themselves.
+- **Parsing it.** `ast.parse` uses the grammar of the interpreter running the tests, so newer syntax is `UNPARSABLE`. Run the gate on a Python at least as new as the newest syntax in the package.
 
 ## Examples and development
 

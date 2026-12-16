@@ -7,7 +7,7 @@ A rule states where something lives — "every site that decodes vectors goes th
 ## Why `archpin`
 
 - **Pure static parsing, zero dependencies:** Parses every `.py` file once via `ast.parse` (honoring PEP 263 encodings) without importing or executing your package, using only the Python standard library.
-- **Permanent owners separated from debt:** Intentional single-door owners (`Door`, passed via `doors=`) stay distinct from tolerated debt (`Exempt`, inside `Allow`). Doors never inflate the debt pin, and a vanished door fails as `MISSING_DOOR` so a rule never goes silently vacuous.
+- **Permanent owners separated from debt:** Intentional single-door owners (`Door`, passed via `doors=`) stay distinct from tolerated debt (`Exempt`, inside `Allow`). Doors never inflate the debt pin, and a vanished door fails as `MISSING_DOOR`, so a rule cannot lose its owner silently.
 - **Exact shrink-only debt ledger:** Every `Allow` carries a `pin` equal to the sum of its `Exempt.count` values. Adding or growing debt requires a visible two-edit diff (entry plus pin), while shrinking or removing a site fails until the entry and pin move down with it.
 - **Ordinary test functions, no config files:** `Report.check()` raises `AssertionError` with every finding and its fix instruction rendered. No TOML config, no baseline files, and no test-runner lock-in.
 
@@ -83,12 +83,12 @@ def test_event_order():
     ).check()
 ```
 
-`Report.check()` raises `AssertionError` with every finding rendered. Tests need nothing from `pytest` and run under any test runner. When a tracked site shrinks, the test fails until the count and pin follow it down:
+`Report.check()` raises `AssertionError` with every finding rendered. Tests need nothing from `pytest` and run under any test runner. When a tracked site shrinks, the test fails until the count and pin follow it down (here on a seven-module tree):
 
 ```text
-ratchet 'event order': 1 finding (examined 1)
+ratchet 'event order': 1 finding (examined 7)
   COUNT_DOWN  app.api.export::export[order-by-time]
-    at: app/api/export.py:2
+    at: src/app/api/export.py:2
     declared 2, found 1
     fix: lower count 2 -> 1 and pin 2 -> 1
 ```
@@ -130,6 +130,12 @@ See [DESIGN.md](https://github.com/kgruel/archpin/blob/main/DESIGN.md) for the f
 - **Single-walk AST traversal:** explicit-stack traversal over `ast.iter_child_nodes` with qualname scoping.
 - **Import model:** the four import kinds (`eager`, `lazy`, `typing`, `dynamic`), relative resolution, and `forbid`/`only` prefix matching.
 - **Loud diagnostics:** `UNPARSABLE` and `UNRESOLVABLE` findings, `COMPUTED_IMPORT` auditing, rename detection, and the ordered finding reference.
+
+## Documentation
+
+- [docs/guide.md](https://github.com/kgruel/archpin/blob/main/docs/guide.md): adopting `archpin` step by step, with guarantees, pitfalls, integration seams and non-fits. The test suite runs its samples.
+- [docs/api.md](https://github.com/kgruel/archpin/blob/main/docs/api.md): every public name with signature, semantics and errors. A test holds it to `archpin.__all__`.
+- [ROADMAP.md](https://github.com/kgruel/archpin/blob/main/ROADMAP.md): verified defects, consumer needs, deferred items with their triggers, and non-goals.
 
 ## License
 

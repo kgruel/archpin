@@ -2,7 +2,20 @@
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+### Added
+
+- `docs/guide.md`: adopting `archpin`, with runnable samples.
+- `docs/api.md`: reference for every public name.
+- `ROADMAP.md`.
+- `tests/test_docs.py`: runs every runnable guide sample, holds `docs/api.md` to `__all__`, holds unmarked Python fences to a shrink-only allowlist, and fails when a Markdown file names an absolute home or scratchpad path.
+
+### Fixed
+
+- README: the sample report's path is relative to `repo=` and its module count matches the Quickstart. The `MISSING_DOOR` bullet no longer claims a rule cannot go silently vacuous.
+- DESIGN: the Python floor section states the dependency-marker and parser-grammar limits.
+- This file: 0.1.0 carries its tag date.
+
+## [0.1.0] - 2026-12-09
 
 ### Added
 
