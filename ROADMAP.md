@@ -162,6 +162,9 @@ here](docs/guide.md#not-here-and-where-it-lives-instead) table. Two more:
 - **Publish state.**
   - The remote is `origin`, `github.com/kgruel/archpin`.
   - `publish.yml` runs CI, then uploads by PyPI trusted publishing on a `v*` tag.
+  - On this branch, `publish.yml` first fails unless the ref is `v` plus `project.version`. `skip-existing: true` would
+    otherwise turn a tag pushed without a version bump into a green run that uploads nothing. A manual dispatch from a
+    branch now fails the same way. `tests/test_workflows.py` runs the guard step against drawn ref names.
   - The tag `v0.1.0` exists locally at `269622e`.
   - Not checked (no network): whether the tag is pushed, and whether 0.1.0 is on PyPI.
   - siftd does not consume the published package (Next, consumer-side gates).

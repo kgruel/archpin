@@ -11,6 +11,7 @@
 
 ### Changed
 
+- `publish.yml` fails before building unless the ref is `v` plus `project.version`, so a tag pushed without a version bump, or a manual dispatch from a branch, no longer ends green with nothing uploaded. `tests/test_workflows.py` runs the guard step against drawn ref names.
 - `Tree(files)` is a supported entry point: the README lists it, its docstring no longer steers callers away, and a property holds it equal to `Tree.from_sources` over the same triples. The duplicate-module error names the remedy: load separate trees, or name the modules with `Tree(files)`.
 
 ### Fixed

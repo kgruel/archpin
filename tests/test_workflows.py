@@ -9,7 +9,6 @@ import textwrap
 import tomllib
 from pathlib import Path
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -56,7 +55,6 @@ REFS = st.one_of(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="05 §3.1 item 5: publish.yml uploads whatever version the tag builds")
 @settings(max_examples=25, deadline=None)
 @given(ref=REFS)
 def test_publish_runs_only_on_the_tag_that_names_the_project_version(ref: str) -> None:
