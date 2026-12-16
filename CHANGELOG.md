@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- `Tree(files)` reads a path that separates with `\` as `/`-separated when it decides whether a module is a package, so `str(path)` on Windows no longer resolves `from . import x` in an `__init__.py` against the parent package.
 - CI runs `ruff format --check`, as `./dev check` does. `tests/test_workflows.py` fails when `./dev check` runs a tool that CI does not.
 - `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.
 - `NEW` fix text names `count=n` when a new site is found n > 1 times, so following it literally gives a clean ledger instead of `COUNT_UP` and `PIN`.

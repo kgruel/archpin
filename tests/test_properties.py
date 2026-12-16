@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -449,7 +448,6 @@ def test_tree_from_files_matches_from_sources(pkg: SynthPackage, as_bytes: bool)
     assert built.lines() == in_mem.lines()
 
 
-@pytest.mark.xfail(strict=True, reason="a backslash path ending in __init__.py is not read as a package")
 @FAST
 @given(pkg=synth_packages())
 def test_a_windows_path_marks_a_package_as_a_posix_path_does(pkg: SynthPackage) -> None:

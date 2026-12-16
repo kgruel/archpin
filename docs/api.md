@@ -30,7 +30,8 @@ and `from_sources` build them for you.
   read as UTF-8 with replacement characters.
 - `ast.parse` runs on the interpreter that runs the tests, with no `feature_version`. Newer syntax is `UNPARSABLE`:
   `type A[T = int] = list[T]` (3.13) fails on 3.12.
-- A module is a package when its path ends in `__init__.py`. That decides how its relative imports resolve.
+- A module is a package when the last part of its path, split on `/` or `\`, is `__init__.py`. That decides how
+  its relative imports resolve, so `str(path)` works on Windows too.
 - Edges are computed at construction. A relative import past the top of its package is an `UNRESOLVABLE` finding on
   every rule.
 

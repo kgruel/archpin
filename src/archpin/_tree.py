@@ -13,7 +13,7 @@ import tokenize
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from importlib.util import resolve_name
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -250,7 +250,7 @@ class Tree:
                     )
                 )
             docstrings = frozenset(docstring_ids(parsed)) if parsed is not None else frozenset()
-            is_package = path.rpartition("/")[2] == "__init__.py"
+            is_package = PureWindowsPath(path).name == "__init__.py"  # splits on `/` and on `\`
             by_name[name] = _Module(name, path, source, is_package, parsed, docstrings)
         self._modules = dict(sorted(by_name.items()))
         self.modules: frozenset[str] = frozenset(self._modules)
