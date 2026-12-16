@@ -279,8 +279,9 @@ Matching is by callee name on any receiver. `imports` and `layers` run it for `u
 
 ## Rules
 
-Each rule returns a `Report`. A malformed declaration is a `DECLARATION` finding, a wrongly typed `Exempt`, `Door` or
-`Allow` field included. Every rule includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. No allowlist can
+Each rule returns a `Report`. A malformed declaration is a `DECLARATION` finding, including a wrongly typed
+`Exempt.why`, `Exempt.count`, `Door.count` or `Allow.pin`. An `Allow.entries` or `doors=` that is not a mapping is an
+argument error and raises `TypeError`. Every rule includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. No allowlist can
 hold them.
 
 ### `sites`
@@ -376,7 +377,8 @@ Allow(pin: int = 0, entries: Mapping[str, Exempt] = {})
 ```
 
 Exemptions keyed by site key, plus a pin that must equal the sum of every `Exempt.count`. Frozen. `entries` is held as
-given, not copied. The default `Allow()` tolerates nothing.
+given, not copied. The default `Allow()` tolerates nothing. A rule or `Allow.check` that reads an `entries` that is
+not a mapping raises `TypeError`.
 
 #### `Allow.check`
 
@@ -391,6 +393,7 @@ rows, file names.
 - Keys with a count of 0 are dropped first. `examined` and `found` are the remaining population.
 - `where` maps a key to the location that its `NEW`, `COUNT_UP` and `COUNT_DOWN` findings report. A key without one
   reports `found population`.
+- Raises `TypeError` when `doors` is neither `None` nor a mapping.
 - Produces ledger kinds only, never `UNPARSABLE` or `UNRESOLVABLE`. A population you computed from a `Tree` is blind to
   unparsable modules unless a built-in rule runs on the same tree.
 
@@ -432,7 +435,7 @@ Kinds by producer:
 | Kind | `sites` | `imports` | `layers` | `Allow.check` |
 |---|---|---|---|---|
 | `UNPARSABLE`, `UNRESOLVABLE` | yes | yes | yes | no |
-| `DECLARATION` | yes | yes | yes | yes (`entries` and `doors` only) |
+| `DECLARATION` | yes | yes | yes | yes (`pin`, `entries` and `doors` only) |
 | `UNGROUPED`, `CYCLE` | no | no | yes | no |
 | `NEW`, `COUNT_UP`, `COUNT_DOWN`, `VANISHED`, `PIN`, `BLANK_WHY` | yes | yes | yes | yes |
 | `MISSING_DOOR` | yes | no | no | yes |

@@ -124,6 +124,10 @@ def ledger(
 ) -> list[Finding]:
     """Findings for `found` against `allow` and `doors`. `notes` adds rule-specific detail per key; `allowlist`
     names `allow` where a finding points at it."""
+    if not isinstance(allow.entries, Mapping):  # a field's type is a finding; the container's is an argument error
+        raise TypeError(f"{allowlist} entries is {type(allow.entries).__name__}, not a mapping of key to Exempt")
+    if doors is not None and not isinstance(doors, Mapping):
+        raise TypeError(f"doors is {type(doors).__name__}, not a mapping of key to Door")
     doors = doors or {}
     where = where or {}
     notes = notes or {}

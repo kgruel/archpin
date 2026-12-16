@@ -889,7 +889,6 @@ NOT_A_MAPPING = st.one_of(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="a non-mapping entries= or doors= raises whatever dict() or .items() raises")
 @FAST
 @given(bad=st.one_of(st.none(), NOT_A_MAPPING), doors=st.booleans())
 def test_a_declaration_that_is_not_a_mapping_raises_a_type_error_naming_it(bad: Any, doors: bool) -> None:
