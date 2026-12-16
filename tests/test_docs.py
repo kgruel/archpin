@@ -61,10 +61,12 @@ def test_a_runnable_doc_sample_runs(
 
 def test_api_md_documents_exactly_the_public_surface() -> None:
     headings = HEADING.findall((REPO / "docs" / "api.md").read_text(encoding="utf-8"))
-    documented, public = {heading.split(".")[0] for heading in headings}, set(archpin.__all__)
+    documented, public = {heading for heading in headings if "." not in heading}, set(archpin.__all__)
     assert documented == public, f"no heading: {sorted(public - documented)}; not public: {sorted(documented - public)}"
-    for heading in headings:  # a member heading (`Tree.load`) names something that exists
+    for heading in headings:  # a member heading (`Tree.load`) sits under its name's heading and names a public member
         root, *members = heading.split(".")
+        assert root in documented, f"{heading} has no {root} heading of its own"
+        assert not [m for m in members if m.startswith("_")], f"{heading} documents a private member"
         reduce(getattr, members, getattr(archpin, root))
     assert [m.name for m in pkgutil.iter_modules(archpin.__path__) if not m.name.startswith("_")] == []
 
