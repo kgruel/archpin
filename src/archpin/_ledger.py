@@ -231,11 +231,12 @@ def ledger(
                     f"lower count {exempt.count} -> {n} and pin {allow.pin} -> {pin_after}",
                 )
         elif exempt is None and door is None and n:
+            declare = "Exempt(why=...)" if n == 1 else f"Exempt(why=..., count={n})"
             add(
                 "NEW",
                 key,
                 at,
                 f"found {n}, not declared",
-                f"{fix}; if this site is legitimate, declare Exempt(why=...) and raise pin {allow.pin} -> {allow.pin + n}",
+                f"{fix}; if this site is legitimate, declare {declare} and raise pin {allow.pin} -> {allow.pin + n}",
             )
     return findings

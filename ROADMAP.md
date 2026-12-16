@@ -8,8 +8,8 @@ Each item cites the archpin `path:line` it rests on and the failing scenario or 
 
 ## Now: verified defects
 
-Each defect is reproduced. Runnable samples in `docs/guide.md` pin N1 and N2 (steps 5 and 6). They fail when the fix
-lands, so the guide changes in the same commit.
+Each defect is reproduced. Runnable samples in `docs/guide.md` pinned N1 and N2 (steps 5 and 6) and changed with the
+fix. N1 to N4 are done on this branch, unreleased.
 
 ### N1. `MISSING_DOOR` fix text names a cause it cannot know
 
@@ -39,6 +39,9 @@ lands, so the guide changes in the same commit.
 - **Sweep:** the step 6 sample in `docs/guide.md`.
 - **Consumers:** the second application, which declares about 130 keys to bootstrap its ledgers, and siftd for any new
   site that occurs more than once.
+- **Status:** done, unreleased. The ratchet is broader than planned:
+  `test_following_a_ledger_fix_literally_clears_it` makes the edits every `NEW`, `COUNT_UP`, `COUNT_DOWN` and
+  `VANISHED` fix names, from a clean ledger, and asserts the result is clean.
 
 ### N3. `Report.render()` says `ratchet`
 

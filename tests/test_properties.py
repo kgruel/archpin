@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -821,7 +820,6 @@ def _follow(allow: Allow, finding: Finding) -> Allow:
     return Allow(pin=new, entries=entries)
 
 
-@pytest.mark.xfail(strict=True, reason="ROADMAP N2: the NEW fix omits count=n, so a reader declares count=1")
 @FAST
 @given(
     exempt_counts=st.dictionaries(st.sampled_from(["e0", "e1", "e2"]), st.integers(min_value=1, max_value=4)),

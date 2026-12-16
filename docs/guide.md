@@ -227,18 +227,21 @@ event_order(ORDER_BY_TS).check()
 Do not print `Exempt("TODO")`. `BLANK_WHY` fires only on an empty or whitespace `why` (`_ledger.py:146`), so a
 placeholder ledger passes at once. The printer would then be the accept flag DESIGN.md rules out.
 
-Declare a site found n times as `Exempt(why, count=n)`. The `NEW` fix text names only the pin today (`_ledger.py:238`;
-ROADMAP.md, N2). Declaring the default `count=1` gives `COUNT_UP` and `PIN`:
+Declare a site found n times as `Exempt(why, count=n)`. The `NEW` fix names the count when n > 1. The default `count=1`
+gives `COUNT_UP` and `PIN`:
 
 ```python runnable
 from archpin import Allow, Exempt, Tree, call_to, sites
 
 tree = Tree.from_sources({"app/__init__.py": "", "app/m.py": "def f():\n    go()\n    go()\n    go()\n"})
 new = sites(tree, call_to("go"), rule="r", fix="use the door").findings[0]
-assert new.kind == "NEW" and "declare Exempt(why=...) and raise pin 0 -> 3" in new.fix  # no count=3
+assert new.kind == "NEW" and "declare Exempt(why=..., count=3) and raise pin 0 -> 3" in new.fix
 
-literal_reading = Allow(pin=3, entries={"app.m::f[go]": Exempt("legacy helper")})
-kinds = {f.kind for f in sites(tree, call_to("go"), rule="r", fix="", allow=literal_reading).findings}
+followed = Allow(pin=3, entries={"app.m::f[go]": Exempt("legacy helper", count=3)})
+sites(tree, call_to("go"), rule="r", fix="", allow=followed).check()
+
+default_count = Allow(pin=3, entries={"app.m::f[go]": Exempt("legacy helper")})
+kinds = {f.kind for f in sites(tree, call_to("go"), rule="r", fix="", allow=default_count).findings}
 assert kinds == {"COUNT_UP", "PIN"}
 ```
 
@@ -406,9 +409,6 @@ placeholder `why`, and a qualname check that survives a rename.
 | `imports()` and `layers()` default to `RUNTIME`, which omits `TYPE_CHECKING` imports. `only=` admits the standard library unless `stdlib=False` | `_rules.py:120-121`, `:163`, `:183`; a parity replay of a strict import checker passes `kinds=ALL` and `stdlib=False` | State both when you port a strict checker |
 | `only=["pkg"]` admits every module below `pkg`, private ones included. Listing submodules instead reports each root re-export as `pkg.Name` | `_rules.py:108-109`, `:156-157` | List the public modules and every root name used |
 | `literal()` skips only docstrings, so a substring pattern also counts print and help text | `_match.py:73-77`; the second application's platform-name pattern also matched its CLI's print and help text | Anchor the pattern (`^twitter$`), or exempt the site |
-
-The `NEW` sample in step 6 pins today's fix text. It fails when ROADMAP.md N2 lands, so the guide changes in the same
-commit.
 
 ## Testing an integration
 
