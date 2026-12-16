@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -881,6 +882,26 @@ def test_a_malformed_declaration_is_a_finding_not_an_exception(
     held = {f.key for f in report.findings if f.kind in {"NEW", "COUNT_UP", "COUNT_DOWN", "VANISHED", "MISSING_DOOR"}}
     assert not uncounted & held, "an entry whose count is not an int is held against nothing"
     assert report.render().count("\n") == 4 * len(report.findings)
+
+
+NOT_A_MAPPING = st.one_of(
+    st.integers(), st.text(max_size=2), st.lists(st.builds(Exempt, st.just("x")), max_size=2), st.just(frozenset())
+)
+
+
+@pytest.mark.xfail(strict=True, reason="a non-mapping entries= or doors= raises whatever dict() or .items() raises")
+@FAST
+@given(bad=st.one_of(st.none(), NOT_A_MAPPING), doors=st.booleans())
+def test_a_declaration_that_is_not_a_mapping_raises_a_type_error_naming_it(bad: Any, doors: bool) -> None:
+    """Field types are findings (N4); the container itself is an argument, and its error says which one."""
+    if doors and bad is None:  # doors=None is the default: no doors
+        Allow().check({"k": 1}, rule="r", fix="fix", doors=bad)
+        return
+    with pytest.raises(TypeError, match="doors" if doors else "entries"):
+        if doors:
+            Allow().check({"k": 1}, rule="r", fix="fix", doors=bad)
+        else:
+            Allow(entries=bad).check({"k": 1}, rule="r", fix="fix")
 
 
 PIN_EDIT = re.compile(r"pin (-?\d+) -> (-?\d+)")
