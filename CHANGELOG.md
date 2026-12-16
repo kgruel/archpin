@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- A `bytes` source whose coding cookie names a non-text codec (`# coding: hex`, `base64`, `rot_13`, `zlib`) is an `UNPARSABLE` finding instead of a `LookupError` out of `Tree()`.
 - `Tree(files)` reads a path that separates with `\` as `/`-separated when it decides whether a module is a package, so `str(path)` on Windows no longer resolves `from . import x` in an `__init__.py` against the parent package.
 - CI runs `ruff format --check`, as `./dev check` does. `tests/test_workflows.py` fails when `./dev check` runs a tool that CI does not.
 - `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.

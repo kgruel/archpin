@@ -237,7 +237,8 @@ class Tree:
                 if isinstance(raw, bytes):  # as Python reads a source file: its PEP 263 coding cookie, else UTF-8
                     source = _decode(raw, tokenize.detect_encoding(io.BytesIO(raw).readline)[0])
                 parsed: ast.Module | None = ast.parse(source, filename=path)
-            except (SyntaxError, ValueError, RecursionError) as exc:  # UnicodeDecodeError is a ValueError
+            # UnicodeDecodeError is a ValueError; a cookie naming a non-text codec (hex, zlib) is a LookupError
+            except (SyntaxError, ValueError, LookupError, RecursionError) as exc:
                 parsed = None
                 line = getattr(exc, "lineno", None) or 0
                 problems.append(

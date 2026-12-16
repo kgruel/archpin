@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -466,7 +465,6 @@ def test_a_windows_path_marks_a_package_as_a_posix_path_does(pkg: SynthPackage) 
 CODECS = ("utf-8", "latin-1", "utf-16", "idna", "unicode_escape", "hex", "base64", "rot_13", "zlib", "uu", "bogus")
 
 
-@pytest.mark.xfail(strict=True, reason="a non-text codec named by a coding cookie escapes as LookupError")
 @FAST
 @given(codec=st.sampled_from(CODECS), body=st.binary(max_size=8), cookie_line=st.sampled_from([0, 1]))
 def test_any_coding_cookie_is_read_or_unparsable_never_raised(codec: str, body: bytes, cookie_line: int) -> None:

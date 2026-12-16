@@ -25,9 +25,10 @@ and `from_sources` build them for you.
 
 - A `str` source is parsed as given. A `bytes` source is decoded as Python decodes a file: PEP 263 cookie, else UTF-8,
   with universal newlines.
-- A source that does not decode or parse (including `RecursionError` from `ast.parse`) is kept as a module with no AST
-  and becomes an `UNPARSABLE` finding on every rule. Its text still counts in `lines()`. Bytes that do not decode are
-  read as UTF-8 with replacement characters.
+- A source that does not decode or parse is kept as a module with no AST and becomes an `UNPARSABLE` finding on
+  every rule. That includes a coding cookie naming a non-text codec such as `hex`, and `RecursionError` from
+  `ast.parse`. Its text still counts in `lines()`. Bytes that do not decode are read as UTF-8 with replacement
+  characters.
 - `ast.parse` runs on the interpreter that runs the tests, with no `feature_version`. Newer syntax is `UNPARSABLE`:
   `type A[T = int] = list[T]` (3.13) fails on 3.12.
 - A module is a package when the last part of its path, split on `/` or `\`, is `__init__.py`. That decides how
