@@ -323,7 +323,8 @@ Imports by the selected modules that `forbid` names, or that `only` does not.
 - `stdlib=True` admits any `sys.stdlib_module_names` root under `only`.
 - Keys are `module -> imported`, counted once however many statements repeat the import.
 - Computed imports in the selection are held against `unresolved`. When `unresolved` is `None`, they are checked against
-  an empty allowlist if `only` is given, and ignored if only `forbid` is given.
+  an empty allowlist if `only` is given, and ignored if only `forbid` is given. As in `layers`, one under
+  `if TYPE_CHECKING:` counts only when `kinds` includes `typing`, and `kinds` filters no other computed import.
 - `DECLARATION` when neither `forbid` nor `only` is given, plus the selection declarations of `sites`.
 - `Report.found` holds the reported import keys and the computed-import keys.
 
@@ -344,7 +345,8 @@ Every module belongs to one group; a group imports only itself and what `may_imp
 - `UNGROUPED` for each module in no group, and once per edge into an ungrouped module under the tree's own top-level
   packages. Edges to other roots and a module's import of itself are ignored.
 - Violating edges are keyed `module -> target module`. The detail names both groups and what the source may import.
-- Every computed import of the given `kinds` must be declared in `unresolved`. The default is an empty allowlist.
+- Every computed import must be declared in `unresolved`, whatever `kinds` is. One under `if TYPE_CHECKING:` counts
+  only when `kinds` includes `typing`; `kinds` filters nothing else here. The default is an empty allowlist.
 - `Report.examined` is the number of modules in the tree. There is no `within` or `exclude`.
 
 ## Ledger and reports

@@ -16,6 +16,7 @@ from archpin import (
     COMPUTED_IMPORT,
     Allow,
     Exempt,
+    Kind,
     Tree,
     call_to,
     imports,
@@ -272,6 +273,25 @@ def test_selection_and_imports_declaration_edges() -> None:
         "gone",
     }
     assert imports(tree, rule="r", within=["p.m"], fix="").keys("DECLARATION") == {"imports()"}
+
+
+COMPUTED = (
+    "import importlib\nfrom typing import TYPE_CHECKING\n"
+    "importlib.import_module(top)\n"
+    "def f(x):\n    return importlib.import_module(x)\n"
+    "if TYPE_CHECKING:\n    importlib.import_module(t)\n"
+)
+
+
+@pytest.mark.parametrize("kinds", [frozenset(), frozenset({"eager"}), frozenset({"lazy"}), ALL])
+def test_kinds_admits_typing_computed_imports_and_filters_no_other(kinds: frozenset[Kind]) -> None:
+    """`kinds` filters edges, not computed imports: one at module level or in a function is held against `unresolved`
+    whatever `kinds` is; one under `if TYPE_CHECKING:` only when `kinds` has typing (DESIGN.md, computed imports)."""
+    tree = Tree.from_sources({"a.py": COMPUTED})
+    report = layers(tree, rule="r", groups={"a": ["a"]}, may_import={}, kinds=kinds)
+    assert report.keys("NEW") == {"a::<module>[import_module]", "a::f[import_module]"}
+    assert report.found["a::<module>[import_module]"] == (2 if "typing" in kinds else 1)  # the typing site's scope
+    assert imports(tree, rule="r", within=["a"], only=[], fix="", kinds=kinds).found == report.found
 
 
 def test_dogfood_no_message_uses_the_pre_rename_name() -> None:

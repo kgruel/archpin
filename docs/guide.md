@@ -154,7 +154,7 @@ assert layers(grown, rule="layers", groups=GROUPS, may_import=MAY).keys("UNGROUP
 ```
 
 `layers()` reports every ungrouped module, every edge into an ungrouped module of your own packages, and every computed
-import of the chosen kinds. A first run on a real tree therefore needs groups, not only debt. Groups fitted to today's
+import (one under `if TYPE_CHECKING:` only when `kinds` includes `typing`). A first run on a real tree therefore needs groups, not only debt. Groups fitted to today's
 graph pin less than they appear to: in the second application's probe, `scripts` could import every group but one.
 
 ### 5. Pin a single door
