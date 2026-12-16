@@ -9,6 +9,10 @@
 - `ROADMAP.md`.
 - `tests/test_docs.py`: runs every runnable guide sample, holds `docs/api.md` to `__all__`, holds unmarked Python fences to a shrink-only allowlist, and fails when a Markdown file names an absolute home or scratchpad path.
 
+### Changed
+
+- `Tree(files)` is a supported entry point: the README lists it, its docstring no longer steers callers away, and a property holds it equal to `Tree.from_sources` over the same triples. The duplicate-module error names the remedy: load separate trees, or name the modules with `Tree(files)`.
+
 ### Fixed
 
 - `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.

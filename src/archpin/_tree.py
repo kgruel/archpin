@@ -220,13 +220,18 @@ class Tree:
     """Every Python source of one or more packages, parsed once."""
 
     def __init__(self, files: Iterable[tuple[str, str, str | bytes]]) -> None:
-        """Build from (module, path, source) triples, the source as text or as a file's bytes; use `load` or
-        `from_sources`."""
+        """Build from (module, path, source) triples, the source as text or as a file's bytes.
+
+        `load` and `from_sources` derive the module names from paths. Call this directly to name the modules
+        yourself, for example to put several same-named `tests/` directories in one tree."""
         by_name: dict[str, _Module] = {}
         problems: list[Problem] = []
         for name, path, raw in files:
             if name in by_name:
-                raise ValueError(f"module {name!r} comes from both {by_name[name].path} and {path}")
+                raise ValueError(
+                    f"module {name!r} comes from both {by_name[name].path} and {path}: "
+                    "load them as separate trees, or name the modules with Tree(files)"
+                )
             source = raw if isinstance(raw, str) else _decode(raw, "utf-8", "replace")  # if the bytes do not decode
             try:
                 if isinstance(raw, bytes):  # as Python reads a source file: its PEP 263 coding cookie, else UTF-8

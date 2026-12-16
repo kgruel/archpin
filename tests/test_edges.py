@@ -186,7 +186,6 @@ def test_duplicate_module_names_and_non_directory_load_are_refused(tmp_path: Pat
         Tree.load(not_a_dir, repo=tmp_path)
 
 
-@pytest.mark.xfail(strict=True, reason="ROADMAP X1: the duplicate-name error names no remedy")
 def test_a_duplicate_module_name_names_the_remedy(tmp_path: Path) -> None:
     """Several `tests/` packages collide in `Tree.load`; the error says what to do instead."""
     for root in ("a", "b"):

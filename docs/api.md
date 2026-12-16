@@ -38,10 +38,11 @@ and `from_sources` build them for you.
 |---|---|---|
 | `modules` | `frozenset[str]` | Every module name, unparsable ones included. |
 
-Raises `ValueError` when two triples name the same module.
+Raises `ValueError` when two triples name the same module. The message names both paths and the remedy.
 
-The docstring steers callers to `load` and `from_sources`. Whether the constructor is supported is undecided
-(ROADMAP.md, X1).
+The constructor is a supported entry point. Call it to name the modules yourself, for example to put several
+same-named `tests/` directories in one tree under distinct names. Over the same triples it builds the tree
+`from_sources` builds (`tests/test_properties.py`, `test_tree_from_files_matches_from_sources`).
 
 #### `Tree.load`
 

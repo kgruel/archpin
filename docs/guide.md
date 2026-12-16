@@ -29,7 +29,7 @@ declare `archpin; python_version >= '3.12'`. With the marker, the architecture m
 it calls `pytest.importorskip("archpin")`.
 
 Run the gate on a Python at least as new as your newest syntax. `ast.parse` uses the running interpreter's grammar
-(`_tree.py:234`), so 3.13 syntax is `UNPARSABLE` under 3.12.
+(`_tree.py:239`), so 3.13 syntax is `UNPARSABLE` under 3.12.
 
 ### 2. Build one tree
 
@@ -58,7 +58,23 @@ assert "src.app.cli" in Tree.load(ROOT / "src", repo=ROOT).modules  # loading sr
 
 Build the tree once per test module, at module scope. Call the rules inside test functions (see Cost). Use
 `Tree.from_sources` for skeletons and planted violations. Same-named directories, such as several `tests/` packages or
-flat `scripts/` folders, collide (`_tree.py:229`). Load them as separate trees, or name the modules with `Tree(files)`.
+flat `scripts/` folders, collide (`_tree.py:231-234`). Load them as separate trees, or name the modules with `Tree(files)`:
+
+```python runnable
+from pathlib import Path
+
+from archpin import Tree, call_to, sites
+
+for app in ("web", "cli"):
+    Path(app, "tests").mkdir(parents=True)
+    Path(app, "tests", "conftest.py").write_text("pytest_plugins = ['app.testing']\n")
+
+files = [(f"{app}_tests.conftest", f"{app}/tests/conftest.py", Path(app, "tests", "conftest.py").read_bytes())
+         for app in ("web", "cli")]  # fmt: skip
+tree = Tree(files)
+assert tree.modules == {"web_tests.conftest", "cli_tests.conftest"}
+assert sites(tree, call_to("connect"), rule="r", fix="").examined == 2
+```
 
 ### 3. Pin an import boundary
 
@@ -336,17 +352,17 @@ and `UNRESOLVABLE` (`_rules.py:15-16`), which keeps the suite loud.
 
 | archpin guarantees | Where | Your job |
 |---|---|---|
-| The checked code is parsed, never imported or run | DESIGN.md, Local invariants; `_tree.py:234`, `:272` | Run-time verdicts: transitive third-party loading, "no network under a lock", rebuild determinism |
-| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:138-203`, `:205-264`; `tests/test_properties.py:698-883` | Writing each `why`, and deciding which invariants are real before they become gates |
-| An unparsable source or an unresolvable relative import fails every built-in rule, and no allowlist can hold it | `_rules.py:15-16`; `tests/test_edges.py:206-227` | Running one built-in rule beside any `Allow.check` population (step 8) |
-| A `within`/`exclude`/group pattern that matches nothing, or a selection that leaves nothing, is a `DECLARATION` | `_rules.py:23-52`, `:199-200`; `tests/test_edges.py:248-261` | `forbid=`/`only=` entries and matcher conditions (qualname, receiver) have no such guard. Pin the forbidden module's name (step 3). Anchor a matcher with a `Door` (step 7) |
-| Every grammar field is walked, without recursion | `_tree.py:397-432`; `tests/test_edges.py:89-152`, `:230-241` | Nothing |
-| Findings and keys do not depend on source order | `_ledger.py:110-111`; `_tree.py:255`; `tests/test_properties.py:585` | Nothing |
+| The checked code is parsed, never imported or run | DESIGN.md, Local invariants; `_tree.py:239`, `:277` | Run-time verdicts: transitive third-party loading, "no network under a lock", rebuild determinism |
+| Counts are exact in both directions, and `pin` equals the sum of the debt counts | `_ledger.py:138-203`, `:205-264`; `tests/test_properties.py:712-896` | Writing each `why`, and deciding which invariants are real before they become gates |
+| An unparsable source or an unresolvable relative import fails every built-in rule, and no allowlist can hold it | `_rules.py:15-16`; `tests/test_edges.py:219-240` | Running one built-in rule beside any `Allow.check` population (step 8) |
+| A `within`/`exclude`/group pattern that matches nothing, or a selection that leaves nothing, is a `DECLARATION` | `_rules.py:23-52`, `:199-200`; `tests/test_edges.py:261-274` | `forbid=`/`only=` entries and matcher conditions (qualname, receiver) have no such guard. Pin the forbidden module's name (step 3). Anchor a matcher with a `Door` (step 7) |
+| Every grammar field is walked, without recursion | `_tree.py:402-437`; `tests/test_edges.py:89-152`, `:243-254` | Nothing |
+| Findings and keys do not depend on source order | `_ledger.py:110-111`; `_tree.py:260`; `tests/test_properties.py:601` | Nothing |
 | The key grammar is stable, and changing it is a breaking change | DESIGN.md:75-85 | Read `findings`, `keys()` and `found`. Never parse `render()` |
 | Renames of matched calls and of computed importers are sites | `_match.py:38-62`, `:103-117` | Binding resolution, meaning which object a local name refers to (siftd keeps its own) |
-| Relative imports are resolved against the package | `_tree.py:360-375` | Imports that resolve through extra `sys.path` roots (flat `scripts/` layouts) |
+| Relative imports are resolved against the package | `_tree.py:365-380` | Imports that resolve through extra `sys.path` roots (flat `scripts/` layouts) |
 | archpin writes nothing: no lock, baseline, cache or config file | DESIGN.md, On-disk formats; no write call in `src/` | Nothing |
-| Not promised: thread safety (untested, undocumented) or a cost bound (see Cost). No method mutates a built tree, and it holds no lock | `_tree.py:219-326` | Sharing a tree across threads at your own risk |
+| Not promised: thread safety (untested, undocumented) or a cost bound (see Cost). No method mutates a built tree, and it holds no lock | `_tree.py:219-331` | Sharing a tree across threads at your own risk |
 
 ## Integration seams in the two worked consumers
 
@@ -443,8 +459,8 @@ placeholder `why`, and a qualname check that survives a rename.
 
 ## Cost
 
-Import edges are computed once, when the tree is built (`_tree.py:252-255`), so `imports(forbid=)` is nearly free.
-`sites()` walks its selection on every call (`_tree.py:304-326`). `layers()`, and `imports()` given `only=` or
+Import edges are computed once, when the tree is built (`_tree.py:257-260`), so `imports(forbid=)` is nearly free.
+`sites()` walks its selection on every call (`_tree.py:309-331`). `layers()`, and `imports()` given `only=` or
 `unresolved=`, walk again for computed imports (`_rules.py:73`). Nothing is cached between calls.
 
 | Tree | Build | Per `sites()` call | Source |

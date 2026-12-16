@@ -111,6 +111,7 @@ Allowlists and doors address sites using deterministic keys:
 |---|---|
 | `Tree.load(*packages, repo=)` | Parses every `.py` file under each package directory (PEP 263 coding cookie, else UTF-8). Paths are kept relative to `repo`. |
 | `Tree.from_sources({path: text})` | Builds a tree from in-memory source text keyed by POSIX paths relative to the import root. |
+| `Tree(files)` | Builds a tree from `(module, path, source)` triples, naming each module yourself. Use it when same-named directories, such as several `tests/` packages, would collide in `Tree.load`. |
 | `Tree.modules`, `Tree.lines(code=False)`, `Tree.edges(kinds=RUNTIME)`, `Tree.hits(match, within=, exclude=)` | Parsed module names, physical or code line counts, classified import edges, and scoped matcher hits. |
 | `Edge`, `Hit`, `Scope`, `Kind`, `RUNTIME`, `ALL` | Edge and hit records, matcher scope metadata, and import kinds (`eager`, `lazy`, `typing`, `dynamic`; `RUNTIME` omits `typing`). |
 | `sites(tree, match, *, rule, fix, allow=, doors=, per=, within=, exclude=)` | Counts every site that `match` labels and holds exact counts against `doors` and `allow`. |

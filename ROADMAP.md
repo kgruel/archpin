@@ -85,7 +85,7 @@ Testing). Two archpin changes remain, and consumer-side gates decide when either
 
 1. N1 and N2 are one change to the fix text of `ledger()`. N3 follows. N4 is independent. Land N1 to N3 before the
    second application bootstraps its ledgers, which waits on the Python floor gate.
-2. X1 can land any time. It matters once that gate opens.
+2. X1 can land any time. It matters once that gate opens. Done on this branch.
 3. X2 is a decision that blocks no archpin change. It must precede any rename of a finding kind. N3 renames none.
 
 ### X1. Make `Tree(files)` the supported entry point for same-named directories
@@ -102,6 +102,8 @@ Testing). Two archpin changes remain, and consumer-side gates decide when either
   - Add a property that `Tree(files)` over the same triples equals `from_sources`, as `tests/test_properties.py:419`
     does for `load`.
 - **Size:** S.
+- **Status:** done, unreleased. README row, constructor docstring, the duplicate-name error, a guide sample, and
+  `test_tree_from_files_matches_from_sources` (over text and bytes sources).
 
 ### X2. Decide whether finding kind names are part of the contract
 
