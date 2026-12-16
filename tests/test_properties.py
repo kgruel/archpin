@@ -860,8 +860,9 @@ def _ill_typed(value: Any, kind: type) -> bool:
 def test_a_malformed_declaration_is_a_finding_not_an_exception(
     found: dict[str, int], whys: dict[str, Any], counts: dict[str, Any], door_counts: dict[str, Any], pin: Any
 ) -> None:
-    """Every wrongly typed field is a DECLARATION at its key; the check never raises, and well-typed counts that sum
-    to a well-typed pin give no PIN finding whatever else is wrong."""
+    """Every wrongly typed field is a DECLARATION at its key; the check never raises; well-typed counts that sum
+    to a well-typed pin give no PIN finding whatever else is wrong; and an ill-typed count suspends PIN and is held
+    against nothing."""
     entries = {k: Exempt(whys.get(k, "a reason"), count=counts.get(k, 1)) for k in {*whys, *counts}}
     doors = {k: Door(count=c) for k, c in door_counts.items() if k not in entries}
     report = Allow(pin=pin, entries=entries).check(found, rule="r", fix="fix", doors=doors)
@@ -871,8 +872,14 @@ def test_a_malformed_declaration_is_a_finding_not_an_exception(
     ill |= {"pin"} if _ill_typed(pin, int) else set()
     assert ill <= report.keys("DECLARATION")
     assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
-    if not _ill_typed(pin, int) and all(not _ill_typed(e.count, int) for e in entries.values()):
+    uncounted = {k for k, e in entries.items() if _ill_typed(e.count, int)}
+    uncounted |= {k for k, d in doors.items() if _ill_typed(d.count, int)}
+    if not _ill_typed(pin, int) and not uncounted & entries.keys():
         assert bool(report.keys("PIN")) == (pin != sum(e.count for e in entries.values()))
+    elif not _ill_typed(pin, int):  # an ill-typed count leaves no sum to hold the pin to
+        assert not report.keys("PIN")
+    held = {f.key for f in report.findings if f.kind in {"NEW", "COUNT_UP", "COUNT_DOWN", "VANISHED", "MISSING_DOOR"}}
+    assert not uncounted & held, "an entry whose count is not an int is held against nothing"
     assert report.render().count("\n") == 4 * len(report.findings)
 
 
