@@ -7,7 +7,7 @@
 - `docs/guide.md`: adopting `archpin`, with runnable samples.
 - `docs/api.md`: reference for every public name.
 - `ROADMAP.md`.
-- `tests/test_docs.py`: runs every runnable guide sample, holds `docs/api.md` to `__all__`, holds unmarked Python fences to a shrink-only allowlist, and fails when a Markdown file names an absolute home or scratchpad path.
+- `tests/test_docs.py`: runs every `python runnable` fence in README.md and docs/guide.md, holds `docs/api.md` to `__all__`, holds unmarked Python fences to a shrink-only allowlist, and fails when a Markdown file names an absolute home or scratchpad path.
 
 ### Changed
 

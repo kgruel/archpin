@@ -1,4 +1,4 @@
-"""Docs pins: guide samples run, docs/api.md matches the public surface, and Markdown names no local path."""
+"""Docs pins: runnable README and guide samples run, docs/api.md matches the public surface, and Markdown names no local path."""
 
 from __future__ import annotations
 
@@ -37,24 +37,26 @@ def _fences(name: str) -> list[tuple[int, bool, str]]:
     ]
 
 
-SAMPLES = [(line, code) for line, runnable, code in _fences("docs/guide.md") if runnable]
+DOCS = ("README.md", "docs/guide.md")  # every file whose python fences must run or say why not
+SAMPLES = [(name, line, code) for name in DOCS for line, runnable, code in _fences(name) if runnable]
 
 
 def test_every_python_fence_runs_or_says_why_not() -> None:
     unmarked = Counter(
-        f"{name}:{code.splitlines()[0]}"
-        for name in ("README.md", "docs/guide.md")
-        for _, runnable, code in _fences(name)
-        if not runnable
+        f"{name}:{code.splitlines()[0]}" for name in DOCS for _, runnable, code in _fences(name) if not runnable
     )
     NOT_RUNNABLE.check(unmarked, rule="doc fences run", fix="mark the fence `python runnable` and make it run").check()
-    assert SAMPLES, "docs/guide.md has no runnable sample: the fence pattern no longer matches"
+    guide = [line for name, line, _ in SAMPLES if name == "docs/guide.md"]
+    assert guide, "docs/guide.md has no runnable sample: the fence pattern no longer matches"
 
 
-@pytest.mark.parametrize(("line", "code"), SAMPLES, ids=[f"guide.md:{line}" for line, _ in SAMPLES])
-def test_a_runnable_guide_sample_runs(line: int, code: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("name", "line", "code"), SAMPLES, ids=[f"{name}:{line}" for name, line, _ in SAMPLES])
+def test_a_runnable_doc_sample_runs(
+    name: str, line: int, code: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every fence marked `python runnable` in DOCS runs, so following NOT_RUNNABLE's fix means the code runs."""
     monkeypatch.chdir(tmp_path)
-    exec(compile(code, f"docs/guide.md:{line}", "exec"), {"__name__": f"guide_sample_{line}"})
+    exec(compile(code, f"{name}:{line}", "exec"), {"__name__": f"doc_sample_{line}"})
 
 
 def test_api_md_documents_exactly_the_public_surface() -> None:
