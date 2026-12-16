@@ -90,7 +90,7 @@ class Report:
     def render(self) -> str:
         count = len(self.findings)
         status = "clean" if not count else f"{count} finding{'s' if count != 1 else ''}"
-        lines = [f"ratchet {self.rule!r}: {status} (examined {self.examined})"]
+        lines = [f"archpin {self.rule!r}: {status} (examined {self.examined})"]
         for f in self.findings:
             lines += [f"  {f.kind}  {f.key}", f"    at: {f.where}", f"    {f.detail}", f"    fix: {f.fix}"]
         return "\n".join(lines)

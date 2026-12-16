@@ -86,7 +86,7 @@ def test_event_order():
 `Report.check()` raises `AssertionError` with every finding rendered. Tests need nothing from `pytest` and run under any test runner. When a tracked site shrinks, the test fails until the count and pin follow it down (here on a seven-module tree):
 
 ```text
-ratchet 'event order': 1 finding (examined 7)
+archpin 'event order': 1 finding (examined 7)
   COUNT_DOWN  app.api.export::export[order-by-time]
     at: src/app/api/export.py:2
     declared 2, found 1

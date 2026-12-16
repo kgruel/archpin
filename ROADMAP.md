@@ -52,6 +52,8 @@ fix. N1 to N4 are done on this branch, unreleased.
 - **Sweep:** the `README.md` sample output, `tests/test_edges.py:270` and the `Report.render` entry in `docs/api.md`.
   Keep the `": clean"` suffix that `tests/test_example_painted.py:132` counts.
 - **Consumers:** siftd prints `render()` but pins none of its text (a grep of its tests and scripts).
+- **Status:** done, unreleased. The header prints `archpin`. `test_dogfood_no_message_uses_the_pre_rename_name` holds
+  every literal in `src/archpin` to an empty allowlist for the old name.
 
 ### N4. A wrongly typed `Exempt` field raises instead of reporting
 

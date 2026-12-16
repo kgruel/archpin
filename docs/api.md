@@ -456,7 +456,7 @@ Report.render(self) -> str
 ```
 
 A header line and four lines per finding (kind and key, `at:`, detail, `fix:`). It is not a contract (DESIGN.md). Read
-`findings`, `keys()` and `found` instead of parsing it. The header still says `ratchet` (ROADMAP.md, N3).
+`findings`, `keys()` and `found` instead of parsing it. The header reads `archpin '<rule>': <status> (examined <n>)`.
 
 #### `Report.check`
 
