@@ -74,10 +74,35 @@ def test_api_md_documents_exactly_the_public_surface() -> None:
 LOCAL_PATH = re.compile(r"/home/|/Users/|/scratchpad\b")
 
 
-def test_no_markdown_file_names_a_local_path() -> None:
+def _markdown_files(root: Path) -> list[str]:
+    """The Markdown files under `root` that git would track, as root-relative POSIX paths."""
     git = ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"]
-    names = subprocess.run(git, cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
-    assert "README.md" in names, "git lists no README.md: the check would pass on nothing"
+    return sorted(subprocess.run(git, cwd=root, capture_output=True, text=True, check=True).stdout.splitlines())
+
+
+@pytest.mark.xfail(strict=True, reason="git ls-files with check=True raises outside a git checkout")
+def test_markdown_files_outside_a_git_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unpacked sdist, or a worktree whose git directory the sandbox hides, still has its Markdown checked."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    for name in ("README.md", "docs/caf\u00e9.md", ".venv/lib/vendored.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("text\n", encoding="utf-8")
+    assert _markdown_files(tmp_path) == ["README.md", "docs/caf\u00e9.md"]
+
+
+@pytest.mark.xfail(strict=True, reason="git octal-quotes a non-ASCII path unless asked for -z")
+def test_markdown_files_names_a_non_ascii_path_as_it_is(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    for name in ("README.md", "docs/caf\u00e9.md", "ignored.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("text\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("ignored.md\n", encoding="utf-8")
+    assert _markdown_files(tmp_path) == ["README.md", "docs/caf\u00e9.md"]
+
+
+def test_no_markdown_file_names_a_local_path() -> None:
+    names = _markdown_files(REPO)
+    assert "README.md" in names, "no README.md listed: the check would pass on nothing"
     found = Counter(
         f"{name}:{n}"
         for name in names
