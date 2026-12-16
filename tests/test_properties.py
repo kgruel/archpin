@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -776,7 +775,6 @@ def test_ledger_shrink_only_perturbation_laws(
             assert allow.check({**found, k: c - 1}, rule="r", fix="fix", doors=doors).keys("COUNT_DOWN") == {k}
 
 
-@pytest.mark.xfail(strict=True, reason="ROADMAP N1: MISSING_DOOR's fix assumes the owner moved")
 @FAST
 @given(
     door_counts=st.dictionaries(st.sampled_from(["d0", "d1", "d2"]), st.integers(min_value=1, max_value=4), min_size=1),

@@ -192,7 +192,8 @@ def ledger(
                     key,
                     "doors",
                     f"the door is declared {door.count}, found 0",
-                    "the owner was not found, so the rule is vacuous: point the Door at the current owner",
+                    "no site matches this door: if the owner moved, point the Door at its new key; if it does not "
+                    "exist, create it",
                 )
             elif n != door.count:
                 add(

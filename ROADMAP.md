@@ -23,6 +23,8 @@ lands, so the guide changes in the same commit.
 - **Sweep:** the step 5 sample and the pitfall row in `docs/guide.md`.
 - **Consumers:** any door whose owner must exist rather than move. The second application's probe hit it. That rule may
   give way to a `pytest11` entry point, which needs no door.
+- **Status:** done, unreleased. The text is narrowed; `Door(fix=)` is not added. Pinned by
+  `test_missing_door_fix_names_a_location_not_a_cause` and the step 5 sample.
 
 ### N2. `NEW` fix text omits the count when a new site occurs more than once
 

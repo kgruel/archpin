@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.
 - README: the sample report's path is relative to `repo=` and its module count matches the Quickstart. The `MISSING_DOOR` bullet no longer claims a rule cannot go silently vacuous.
 - DESIGN: the Python floor section states the dependency-marker and parser-grammar limits.
 - This file: 0.1.0 carries its tag date.

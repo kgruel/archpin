@@ -163,10 +163,10 @@ assert one_door(Tree.from_sources(SOURCES)).keys("NEW") == {
     "app.report::run[connect]",
     "app.sneaky::<module>[connect]",  # a rename is a site: calls through open_db cannot be seen
 }
-moved = {**SOURCES, "app/db.py": "def connect(path):\n    raise NotImplementedError\n"}
-missing = next(f for f in one_door(Tree.from_sources(moved)).findings if f.kind == "MISSING_DOOR")
+gone = {**SOURCES, "app/db.py": "def connect(path):\n    raise NotImplementedError\n"}
+missing = next(f for f in one_door(Tree.from_sources(gone)).findings if f.kind == "MISSING_DOOR")
 assert missing.key == "app.db::connect[connect]"
-assert "point the Door at the current owner" in missing.fix  # assumes a move; see Pitfalls
+assert "if the owner moved" in missing.fix and "create it" in missing.fix  # a location, not a cause
 ```
 
 `call_to("connect")` matches `.connect()` on any receiver. It matches by name and over-approximates on purpose
@@ -406,10 +406,9 @@ placeholder `why`, and a qualname check that survives a rename.
 | `imports()` and `layers()` default to `RUNTIME`, which omits `TYPE_CHECKING` imports. `only=` admits the standard library unless `stdlib=False` | `_rules.py:120-121`, `:163`, `:183`; a parity replay of a strict import checker passes `kinds=ALL` and `stdlib=False` | State both when you port a strict checker |
 | `only=["pkg"]` admits every module below `pkg`, private ones included. Listing submodules instead reports each root re-export as `pkg.Name` | `_rules.py:108-109`, `:156-157` | List the public modules and every root name used |
 | `literal()` skips only docstrings, so a substring pattern also counts print and help text | `_match.py:73-77`; the second application's platform-name pattern also matched its CLI's print and help text | Anchor the pattern (`^twitter$`), or exempt the site |
-| `MISSING_DOOR` says "point the Door at the current owner" even when the owner may be absent | `_ledger.py:188-196`; step 5; ROADMAP.md, N1 | Restore the owner if it never moved |
 
-The `MISSING_DOOR` assertion in step 5 and the `NEW` sample in step 6 pin today's fix text. They fail when ROADMAP.md N1
-and N2 land, so the guide changes in the same commit.
+The `NEW` sample in step 6 pins today's fix text. It fails when ROADMAP.md N2 lands, so the guide changes in the same
+commit.
 
 ## Testing an integration
 

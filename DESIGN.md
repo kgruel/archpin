@@ -98,7 +98,7 @@ A report lists its findings in this order:
 | `NEW` | A site that no declaration covers. |
 | `COUNT_UP` / `COUNT_DOWN` | A declared site occurs more times, or fewer times, than declared. |
 | `VANISHED` | An exemption's site is gone. |
-| `MISSING_DOOR` | A door's owner was not found, so the rule checks nothing. |
+| `MISSING_DOOR` | No site matches a declared door: its owner moved or does not exist. |
 | `PIN` | The pin is not the sum of the counts. |
 | `BLANK_WHY` | An exemption gives no reason. |
 
