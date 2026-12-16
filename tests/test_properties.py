@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -446,6 +447,21 @@ def test_tree_from_files_matches_from_sources(pkg: SynthPackage, as_bytes: bool)
     assert built.edges(ALL) == in_mem.edges(ALL)
     assert built.hits(COMPUTED_IMPORT) == in_mem.hits(COMPUTED_IMPORT)
     assert built.lines() == in_mem.lines()
+
+
+@pytest.mark.xfail(strict=True, reason="a backslash path ending in __init__.py is not read as a package")
+@FAST
+@given(pkg=synth_packages())
+def test_a_windows_path_marks_a_package_as_a_posix_path_does(pkg: SynthPackage) -> None:
+    """`str(path)` on Windows separates with `\\`; a package's relative imports must resolve the same either way."""
+    files = [(m.name, m.path.replace("/", "\\"), pkg.sources[m.path]) for m in pkg.mods.values()]
+    built, in_mem = Tree(files), Tree.from_sources(pkg.sources)
+
+    def shape(tree: Tree) -> Counter[tuple[str, str, str, str | None, str, int]]:
+        return Counter((e.module, e.scope, e.target, e.name, e.kind, e.line) for e in tree.edges(ALL))
+
+    assert shape(built) == shape(in_mem)
+    assert [p.kind for p in built._problems] == [p.kind for p in in_mem._problems]
 
 
 # ---------------------------------------------------------------------------
