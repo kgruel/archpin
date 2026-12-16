@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import sys
 import tempfile
 from collections import Counter
@@ -10,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -20,6 +22,7 @@ from archpin import (
     Allow,
     Door,
     Exempt,
+    Finding,
     Kind,
     Matcher,
     Report,
@@ -789,6 +792,54 @@ def test_missing_door_fix_names_a_location_not_a_cause(door_counts: dict[str, in
     assert missing.kind == "MISSING_DOOR" and missing.key == gone
     assert "vacuous" not in missing.fix
     assert "if the owner moved" in missing.fix and "create it" in missing.fix
+
+
+PIN_EDIT = re.compile(r"pin (-?\d+) -> (-?\d+)")
+COUNT_EDIT = re.compile(r"count (\d+) -> (\d+)")
+DECLARE = re.compile(r"declare Exempt\(why=\.\.\.(?:, count=(\d+))?\)")
+
+
+def _follow(allow: Allow, finding: Finding) -> Allow:
+    """The allowlist a reader gets by making exactly the edits `finding.fix` names, and no other."""
+    entries = dict(allow.entries)
+    if finding.kind == "NEW":
+        declared = DECLARE.search(finding.fix)
+        assert declared, finding.fix
+        entries[finding.key] = Exempt("legitimate debt", count=int(declared.group(1) or 1))
+    elif finding.kind == "VANISHED":
+        del entries[finding.key]
+    else:
+        edit = COUNT_EDIT.search(finding.fix)
+        assert finding.kind in {"COUNT_UP", "COUNT_DOWN"} and edit, finding
+        old, new = map(int, edit.groups())
+        assert old == entries[finding.key].count
+        entries[finding.key] = Exempt(entries[finding.key].why, count=new)
+    pin = PIN_EDIT.search(finding.fix)
+    assert pin, finding.fix
+    old, new = map(int, pin.groups())
+    assert old == allow.pin
+    return Allow(pin=new, entries=entries)
+
+
+@pytest.mark.xfail(strict=True, reason="ROADMAP N2: the NEW fix omits count=n, so a reader declares count=1")
+@FAST
+@given(
+    exempt_counts=st.dictionaries(st.sampled_from(["e0", "e1", "e2"]), st.integers(min_value=1, max_value=4)),
+    data=st.data(),
+)
+def test_following_a_ledger_fix_literally_clears_it(exempt_counts: dict[str, int], data: st.DataObject) -> None:
+    """From a clean ledger, one drift gives one finding; making exactly the edits its fix names is clean again."""
+    allow = Allow(
+        pin=sum(exempt_counts.values()),
+        entries={k: Exempt("legitimate debt", count=c) for k, c in exempt_counts.items()},
+    )
+    found = dict(exempt_counts)
+    key = data.draw(st.sampled_from([*sorted(exempt_counts), "new"]))
+    found[key] = data.draw(st.integers(min_value=0, max_value=5).filter(lambda n: n != found.get(key, 0)))
+
+    (finding,) = allow.check(found, rule="r", fix="fix").findings
+    assert finding.key == key
+    _follow(allow, finding).check(found, rule="r", fix="fix").check()
 
 
 # ---------------------------------------------------------------------------
