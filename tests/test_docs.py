@@ -150,7 +150,8 @@ def _doc_texts() -> dict[str, str]:
                 if doc is not None:
                     texts[f"{rel}:{getattr(node, 'lineno', 1)}"] = doc
         for n, comment in _py_comments(source).items():
-            texts[f"{rel}:{n}"] = comment
+            key = f"{rel}:{n}"
+            texts[key] = f"{texts[key]}\n{comment}" if key in texts else comment
     return texts
 
 
@@ -165,7 +166,6 @@ def test_docs_name_no_other_project() -> None:
     ).check()
 
 
-@pytest.mark.xfail(strict=True, reason="a comment on a docstring's key line replaces the docstring")
 def test_a_comment_sharing_a_line_with_a_docstring_hides_neither(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
