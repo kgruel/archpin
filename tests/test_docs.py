@@ -648,9 +648,9 @@ def test_each_release_tag_has_a_heading() -> None:
 # --- README.md links -------------------------------------------------------------------------------
 
 _LINK = re.compile(
-    r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)"  # [text](url) and ![alt](url)
+    r"\]\(\s*<?([^)\s>]+)>?(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)"  # [text](url "title") and ![alt](url)
     r"|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?"  # [label]: url
-    r"|\b(?:href|src)=\"([^\"]+)\"",  # HTML
+    r"|\b(?:href|src)=(?:\"([^\"]+)\"|'([^']+)')",  # HTML
     re.M,
 )
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -707,7 +707,6 @@ def test_the_readme_link_rules() -> None:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="only a double-quoted title or attribute is read")
 def test_a_link_with_a_single_quoted_or_parenthesised_title_is_read() -> None:
     text = "\n".join(
         [
