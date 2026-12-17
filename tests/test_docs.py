@@ -1,13 +1,15 @@
-"""Docs pins: runnable README and guide samples run, docs and docstrings name no other project, docs/api.md matches the public surface, and Markdown names no local path."""
+"""Docs pins: runnable README and guide samples run, docs, examples and src name no other project, docs/api.md matches the public surface, and Markdown names no local path."""
 
 from __future__ import annotations
 
 import ast
+import io
 import os
 import pkgutil
 import re
 import subprocess
 import textwrap
+import tokenize
 from collections import Counter
 from functools import reduce
 from pathlib import Path
@@ -119,42 +121,57 @@ def test_no_markdown_file_names_a_local_path() -> None:
     Allow().check(found, rule="docs name no local path", fix="cite a repo-relative path, or describe it").check()
 
 
-# Other projects and sibling libraries. The docs describe archpin alone. Composition is explained elsewhere.
+# Other projects and sibling libraries. The docs, examples and src describe archpin alone. Composition is explained elsewhere.
 OTHER_PROJECTS = re.compile(
-    r"siftd|stream[-_ ]?archiver|strange[-_ ]?loops|painted|faceplate|ftsvec|harnesslog|platmap|rawcask"
-    r"|derived[-_ ]?cache|jarlift",
+    r"(?<![A-Za-z0-9])(?:siftd|stream[-_ ]?archiver|strange[-_ ]?loops|loops|painted|rex[-_ ]?desk|millwork|atlas"
+    r"|faceplate|ftsvec|harnesslog|platmap|rawcask|derived[-_ ]?cache|jarlift)(?![A-Za-z0-9])",
     re.I,
 )
 # Keyed `file:line`. Shrink-only: a stale entry fails.
 NAMES_OTHER_PROJECT = Allow(pin=0, entries={})
 
 
+def _py_comments(source: str) -> dict[int, str]:
+    """line -> text of every `#` comment in `source`."""
+    return {
+        t.start[0]: t.string
+        for t in tokenize.generate_tokens(io.StringIO(source).readline)
+        if t.type == tokenize.COMMENT
+    }
+
+
 def _doc_texts() -> dict[str, str]:
-    """`file:line` -> text for every tracked Markdown line outside tests, scripts and examples, plus every
-    docstring and `#:` attribute doc in src/."""
-    skip = ("tests/", "scripts/", "examples/")
+    """`file:line` -> text for every tracked Markdown line outside tests and scripts, every file name under
+    examples/, and in src/ and examples/ every docstring and every `#` comment."""
+    skip = ("tests/", "scripts/")
     texts: dict[str, str] = {}
     for name in _markdown_files(REPO):
         if name.startswith(skip):
             continue
         for n, line in enumerate((REPO / name).read_text(encoding="utf-8").splitlines(), 1):
             texts[f"{name}:{n}"] = line
-    for path in sorted((REPO / "src").rglob("*.py")):
+    for path in sorted((REPO / "examples").rglob("*")):
+        if "__pycache__" not in path.parts:
+            texts[f"{path.relative_to(REPO).as_posix()}:name"] = path.name
+    for path in sorted([*(REPO / "src").rglob("*.py"), *(REPO / "examples").rglob("*.py")]):
+        if "__pycache__" in path.parts:
+            continue
         rel, source = path.relative_to(REPO).as_posix(), path.read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
                 doc = ast.get_docstring(node, clean=False)
                 if doc is not None:
                     texts[f"{rel}:{getattr(node, 'lineno', 1)}"] = doc
-        for n, line in enumerate(source.splitlines(), 1):
-            if line.lstrip().startswith("#:"):
-                texts[f"{rel}:{n}"] = line
+        for n, comment in _py_comments(source).items():
+            texts[f"{rel}:{n}"] = comment
     return texts
 
 
 def test_docs_name_no_other_project() -> None:
     texts = _doc_texts()
-    assert "README.md:1" in texts and any(k.startswith("src/") for k in texts), "nothing scanned"
+    assert "README.md:1" in texts, "no Markdown scanned"
+    for root in ("src/", "examples/"):
+        assert any(k.startswith(root) for k in texts), f"nothing scanned under {root}"
     found = Counter(key for key, text in texts.items() if OTHER_PROJECTS.search(text))
     NAMES_OTHER_PROJECT.check(
         found, rule="docs name no other project", fix="state archpin's own behaviour; move the composition elsewhere"

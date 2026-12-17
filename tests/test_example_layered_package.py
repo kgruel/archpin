@@ -1,12 +1,13 @@
-"""The non-siftd consumer: painted's architecture rules (examples/painted), exercised two ways.
+"""The layered-package example (examples/layered_package), exercised two ways.
 
-Always: on a small planted tree with painted's shape, where every rule is clean and each planted
-violation is caught by exactly the rule that owns it. With PAINTED_REPO set to a painted checkout:
-on the real tree, and against painted's own test code run over the same tree and over planted
-copies (painted is read, never imported, never modified).
+Always: on a small planted tree of that shape, where every rule is clean and each planted
+violation is caught by exactly the rule that owns it. With TEXTKIT_REPO set to a checkout of the
+package the rules were ported from: on the real tree, and against that package's own test code run
+over the same tree and over planted copies (read, never imported, never modified).
 """
 
 import ast
+import importlib.machinery
 import importlib.util
 import os
 import shutil
@@ -17,15 +18,16 @@ import pytest
 
 from archpin import Tree
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "painted" / "painted_architecture.py"
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "layered_package" / "layered_architecture.py"
 
 
-def _load_example():
-    spec = importlib.util.spec_from_file_location("painted_architecture", EXAMPLE)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+def _load_example(package: str = "textkit"):
+    """The example module, with its package name swapped for `package` when it is not `textkit`."""
+    name = f"layered_architecture_{package}"
+    source = EXAMPLE.read_text(encoding="utf-8").replace("textkit", package)
+    module = importlib.util.module_from_spec(importlib.machinery.ModuleSpec(name, None))
+    sys.modules[name] = module
+    exec(compile(source, str(EXAMPLE), "exec"), module.__dict__)
     return module
 
 
@@ -57,55 +59,55 @@ TEXT_INPUT = (
     "    def set_text(self, text): return len(text)\n"
     "    def _ensure_visible(self, text): return len(text) + len(text) + len(text)\n"
 )
-MINI_PAINTED = {
-    "painted/__init__.py": FACADE + "from ._color import _blend\n",
-    "painted/__main__.py": "import importlib.util\ndef _tour_dispatch(p):\n    importlib.util.spec_from_file_location('t', p)\n",
-    "painted/_demo_cli.py": "import importlib.util\ndef run_demo(p):\n    importlib.util.spec_from_file_location('d', p)\n",
-    "painted/_color.py": "def _blend(): pass\n",
-    "painted/_timer.py": "from dataclasses import dataclass\n@dataclass\nclass FrameRecord:\n    n: int = 0\n",
-    "painted/_doc_pages.py": "def serve():\n    raise RuntimeError('could not start server')\n",
-    "painted/vocabulary.py": "import re\n",
-    "painted/refs.py": "from .vocabulary import re\n",
-    "painted/core/__init__.py": FACADE,
-    "painted/core/block.py": (
+MINI_TREE = {
+    "textkit/__init__.py": FACADE + "from ._color import _blend\n",
+    "textkit/__main__.py": "import importlib.util\ndef _tour_dispatch(p):\n    importlib.util.spec_from_file_location('t', p)\n",
+    "textkit/_demo_cli.py": "import importlib.util\ndef run_demo(p):\n    importlib.util.spec_from_file_location('d', p)\n",
+    "textkit/_color.py": "def _blend(): pass\n",
+    "textkit/_timer.py": "from dataclasses import dataclass\n@dataclass\nclass FrameRecord:\n    n: int = 0\n",
+    "textkit/_doc_pages.py": "def serve():\n    raise RuntimeError('could not start server')\n",
+    "textkit/vocabulary.py": "import re\n",
+    "textkit/refs.py": "from .vocabulary import re\n",
+    "textkit/core/__init__.py": FACADE,
+    "textkit/core/block.py": (
         "import wcwidth\nclass Block:\n    def __init__(self, rows): self._rows = rows\n"
         "def _take_runs_prefix(text): return len(text), len(text)\ndef _rest_runs(text): return len(text)\n"
     ),
-    "painted/core/compose.py": "from .block import Block\n",
-    "painted/views/__init__.py": GETATTR,
-    "painted/views/lens/__init__.py": GETATTR,
-    "painted/views/lens/shape.py": "from ...core import block\n",
-    "painted/views/components/__init__.py": "",
-    "painted/views/components/_text_input.py": TEXT_INPUT,
-    "painted/views/components/_data_explorer.py": "def size(rows): return len(rows)\n",
-    "painted/cli/__init__.py": FACADE,
-    "painted/cli/runner.py": "from dataclasses import dataclass\n@dataclass\nclass CliRunner:\n    cache: dict\n",
-    "painted/cli/complete.py": "def _tolerant_split(): pass\n",
-    "painted/cli/completion_shell.py": "from .complete import _tolerant_split\n",
-    "painted/cli/stream_surface.py": "from ..tui.surface import Surface\n",
-    "painted/cli/live_meter.py": "def dress():\n    from ..views import cost_meter\n",
-    "painted/tui/__init__.py": "",
-    "painted/tui/surface.py": "from ..core.block import Block\nclass Surface: pass\n",
+    "textkit/core/compose.py": "from .block import Block\n",
+    "textkit/views/__init__.py": GETATTR,
+    "textkit/views/lens/__init__.py": GETATTR,
+    "textkit/views/lens/shape.py": "from ...core import block\n",
+    "textkit/views/components/__init__.py": "",
+    "textkit/views/components/_text_input.py": TEXT_INPUT,
+    "textkit/views/components/_data_explorer.py": "def size(rows): return len(rows)\n",
+    "textkit/cli/__init__.py": FACADE,
+    "textkit/cli/runner.py": "from dataclasses import dataclass\n@dataclass\nclass CliRunner:\n    cache: dict\n",
+    "textkit/cli/complete.py": "def _tolerant_split(): pass\n",
+    "textkit/cli/completion_shell.py": "from .complete import _tolerant_split\n",
+    "textkit/cli/stream_surface.py": "from ..tui.surface import Surface\n",
+    "textkit/cli/live_meter.py": "def dress():\n    from ..views import cost_meter\n",
+    "textkit/tui/__init__.py": "",
+    "textkit/tui/surface.py": "from ..core.block import Block\nclass Surface: pass\n",
 }
 
 # rule -> (file, line appended to it) that only that rule may object to.
 PLANTS = {
-    "layer core": ("painted/core/compose.py", "from painted.views import lens"),
-    "layer views": ("painted/views/lens/shape.py", "from ...cli import runner"),
-    "layer cli": ("painted/cli/runner.py", "from ..tui.surface import Surface"),
-    "layer tui": ("painted/tui/surface.py", "if TYPE_CHECKING:\n    from painted.cli import runner"),
-    "flag-free": ("painted/vocabulary.py", "import argparse"),
-    "runtime deps": ("painted/tui/surface.py", "def lazy():\n    import requests"),
-    "private symbols": ("painted/cli/runner.py", "from painted._timer import _clock"),
-    "frozen dataclasses": ("painted/views/lens/shape.py", "@dataclass(frozen=False)\nclass Mutable: pass"),
-    "raise sites": ("painted/core/compose.py", "def bad():\n    raise ValueError('x')"),
-    "block rows": ("painted/views/lens/shape.py", "def peek(b): return b._rows"),
-    "len guardrail": ("painted/core/compose.py", "def width(title): return len(title)"),
+    "layer core": ("textkit/core/compose.py", "from textkit.views import lens"),
+    "layer views": ("textkit/views/lens/shape.py", "from ...cli import runner"),
+    "layer cli": ("textkit/cli/runner.py", "from ..tui.surface import Surface"),
+    "layer tui": ("textkit/tui/surface.py", "if TYPE_CHECKING:\n    from textkit.cli import runner"),
+    "flag-free": ("textkit/vocabulary.py", "import argparse"),
+    "runtime deps": ("textkit/tui/surface.py", "def lazy():\n    import requests"),
+    "private symbols": ("textkit/cli/runner.py", "from textkit._timer import _clock"),
+    "frozen dataclasses": ("textkit/views/lens/shape.py", "@dataclass(frozen=False)\nclass Mutable: pass"),
+    "raise sites": ("textkit/core/compose.py", "def bad():\n    raise ValueError('x')"),
+    "block rows": ("textkit/views/lens/shape.py", "def peek(b): return b._rows"),
+    "len guardrail": ("textkit/core/compose.py", "def width(title): return len(title)"),
 }
 
 
-def test_every_rule_is_clean_on_a_tree_of_painted_shape():
-    tree = Tree.from_sources(MINI_PAINTED)
+def test_every_rule_is_clean_on_a_tree_of_textkit_shape():
+    tree = Tree.from_sources(MINI_TREE)
     for name, rule in RULES.items():
         assert rule(tree).findings == (), f"{name}:\n{rule(tree).render()}"
 
@@ -113,19 +115,19 @@ def test_every_rule_is_clean_on_a_tree_of_painted_shape():
 @pytest.mark.parametrize("planted", sorted(PLANTS))
 def test_each_planted_violation_is_caught_by_its_rule_alone(planted):
     path, line = PLANTS[planted]
-    tree = Tree.from_sources({**MINI_PAINTED, path: MINI_PAINTED[path] + line + "\n"})
+    tree = Tree.from_sources({**MINI_TREE, path: MINI_TREE[path] + line + "\n"})
     failing = {name for name, rule in RULES.items() if rule(tree).findings}
     assert failing == {planted}
 
 
 def test_an_unresolvable_relative_import_is_reported_not_raised():
-    runner = MINI_PAINTED["painted/cli/runner.py"] + "from .... import _x\n"
-    report = ex.private_symbols(Tree.from_sources({**MINI_PAINTED, "painted/cli/runner.py": runner}))
-    assert report.keys() == {"painted.cli.runner -> ...."}
+    runner = MINI_TREE["textkit/cli/runner.py"] + "from .... import _x\n"
+    report = ex.private_symbols(Tree.from_sources({**MINI_TREE, "textkit/cli/runner.py": runner}))
+    assert report.keys() == {"textkit.cli.runner -> ...."}
 
 
 def test_the_example_runs_as_a_script(tmp_path, capsys):
-    for path, source in MINI_PAINTED.items():
+    for path, source in MINI_TREE.items():
         (tmp_path / "src" / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / "src" / path).write_text(source)
     assert ex.main([str(tmp_path)]) == 0
@@ -134,6 +136,8 @@ def test_the_example_runs_as_a_script(tmp_path, capsys):
 
 # --- Against a real painted checkout (opt-in) ----------------------------------------------------
 PAINTED_REPO = os.environ.get("PAINTED_REPO")
+real_ex = _load_example("painted")
+real_rules = dict(zip(RULE_NAMES, real_ex.RULES, strict=True))
 real = pytest.mark.skipif(not PAINTED_REPO, reason="set PAINTED_REPO to a painted checkout")
 
 HELPERS = ("_module_name_for_file", "_resolve_relative_module", "_iter_imported_modules", "_assert_no_imports")
@@ -196,8 +200,8 @@ def run_original(originals: dict, rule: str) -> None:
 def test_real_painted_is_clean_under_both_the_originals_and_the_port():
     repo = Path(PAINTED_REPO or "")
     originals = painted_originals(repo)
-    tree = ex.load(repo)
-    for name, rule in RULES.items():
+    tree = real_ex.load(repo)
+    for name, rule in real_rules.items():
         run_original(originals, name)
         assert rule(tree).findings == (), rule(tree).render()
 
@@ -206,7 +210,7 @@ def test_real_painted_is_clean_under_both_the_originals_and_the_port():
 def test_real_painted_populations_match_the_originals():
     repo = Path(PAINTED_REPO or "")
     originals = painted_originals(repo)
-    tree = ex.load(repo)
+    tree = real_ex.load(repo)
     src = repo / "src"
     # Which layers each file imports: painted's walker and `_layer_of` against the port's edges.
     layer_of = originals["_layer_of"]
@@ -218,7 +222,7 @@ def test_real_painted_populations_match_the_originals():
         for file in files
     }
     ours: dict[str, set[str]] = {path: set() for path in theirs}
-    for edge in tree.edges(ex.ALL):
+    for edge in tree.edges(real_ex.ALL):
         if edge.target.split(".")[0] == "painted":
             ours[edge.path].add(layer_of(edge.target))
     assert ours == theirs
@@ -234,13 +238,13 @@ def test_real_painted_populations_match_the_originals():
     modules = [
         p.removeprefix("src/").removesuffix(".py").replace("/", ".") for p in originals["len_guardrail"]["_REL_PATHS"]
     ]
-    hits = tree.hits(ex.Matcher(ex._len_on_text, descend=True), within=modules)
+    hits = tree.hits(real_ex.Matcher(real_ex._len_on_text, descend=True), within=modules)
     projected: dict[tuple[str, str, str], int] = {}
     for hit in hits:  # painted keys on (repo path, innermost function name, call source)
         key = (hit.path, hit.scope.rpartition(".")[2], hit.label)
         projected[key] = projected.get(key, 0) + 1
     assert projected == allowlist
-    assert sum(ex.len_guardrail(tree).found.values()) == sum(allowlist.values())
+    assert sum(real_ex.len_guardrail(tree).found.values()) == sum(allowlist.values())
 
 
 @real
@@ -251,9 +255,10 @@ def test_a_planted_violation_in_a_copy_of_painted_fails_both(planted, tmp_path):
         repo / "src" / "painted", tmp_path / "src" / "painted", ignore=shutil.ignore_patterns("__pycache__", "*.md")
     )
     path, line = PLANTS[planted]
+    path, line = path.replace("textkit", "painted"), line.replace("textkit", "painted")
     target = tmp_path / "src" / path
     target.write_text(target.read_text() + "\n" + line + "\n")
     with pytest.raises(AssertionError):
         run_original(painted_originals(tmp_path), planted)
-    tree = ex.load(tmp_path)
-    assert RULES[planted](tree).findings, f"the port missed the plant for {planted}"
+    tree = real_ex.load(tmp_path)
+    assert real_rules[planted](tree).findings, f"the port missed the plant for {planted}"
