@@ -181,7 +181,33 @@ def test_ci_tests_every_python_the_package_claims() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     claimed = re.findall(r'"Programming Language :: Python :: (3\.\d+)"', pyproject)
     assert [v.strip().strip('"') for v in matrix.split(",")] == claimed
-    assert "python-version: ${{ matrix.python-version }}" in text, "setup-uv sets UV_PYTHON per cell"
+    (setup,) = [step for step in _ci_steps() if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    cell = r"^python-version: \$\{\{ matrix\.python-version \}\}(?:\s+#.*)?$"
+    assert re.search(cell, setup.get("with", ""), re.M), "setup-uv sets UV_PYTHON per cell"
+
+
+def test_dev_check_runs_uv_under_the_python_ci_sets(tmp_path: Path) -> None:
+    """setup-uv hands each matrix cell's Python to ./dev check as UV_PYTHON. A uv call that names
+    another Python, by --python or by its own UV_PYTHON, would run every cell on that one Python."""
+    stub = tmp_path / "bin" / "uv"
+    stub.parent.mkdir()
+    stub.write_text('#!/usr/bin/env bash\nprintf \'%s %s\\n\' "${UV_PYTHON:--}" "$*" >> "$UV_LOG"\n', encoding="utf-8")
+    stub.chmod(0o755)
+    log = tmp_path / "uv.log"
+    env = {
+        **os.environ,
+        "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+        "UV_PYTHON": "3.99",
+        "UV_LOG": str(log),
+    }
+    done = subprocess.run([str(ROOT / "dev"), "check"], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert calls, "./dev check ran no uv command"
+    for call in calls:
+        from_env, _, args = call.partition(" ")
+        named = re.findall(r"--python[= ](\S+)", args)
+        assert (named[-1] if named else from_env) == "3.99", f"uv runs under another Python: {call}"
 
 
 def test_ci_fetches_the_tags_the_changelog_test_compares() -> None:
