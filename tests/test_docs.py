@@ -163,3 +163,16 @@ def test_docs_name_no_other_project() -> None:
     NAMES_OTHER_PROJECT.check(
         found, rule="docs name no other project", fix="state archpin's own behaviour; move the composition elsewhere"
     ).check()
+
+
+@pytest.mark.xfail(strict=True, reason="a comment on a docstring's key line replaces the docstring")
+def test_a_comment_sharing_a_line_with_a_docstring_hides_neither(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(globals(), "REPO", tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "module.py").write_text('#!/usr/bin/env python\n"""Ported from siftd."""\n')
+    (tmp_path / "src" / "header.py").write_text('def load():  # helper\n    """Ported from siftd."""\n')
+    texts = _doc_texts()
+    assert {key for key, text in texts.items() if OTHER_PROJECTS.search(text)} == {"src/module.py:1", "src/header.py:1"}
