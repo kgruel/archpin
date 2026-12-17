@@ -5,6 +5,7 @@ import inspect
 import re
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -334,3 +335,16 @@ def test_scope_gives_a_matcher_module_path_qualname_and_source() -> None:
         ("pkg.k", "pkg/k.py", "K.f", True, '"fdoc"'),
         ("pkg.k", "pkg/k.py", "K.f", False, '"text"'),
     ]
+
+
+@pytest.mark.parametrize("pin", ["3", 3.0, None, True])
+def test_an_ill_typed_pin_has_each_fix_edit_the_sum_of_the_counts(pin: Any) -> None:
+    report = Allow(pin=pin, entries={"a": Exempt("debt", count=2), "c": Exempt("debt")}).check(
+        {"a": 3, "b": 1}, rule="r", fix="fix"
+    )
+    assert {f.kind: f.fix.rpartition("pin ")[2] for f in report.findings} == {
+        "DECLARATION": "set pin=3: the sum of every count",
+        "NEW": "3 -> 4",
+        "COUNT_UP": "3 -> 4",
+        "VANISHED": "3 -> 2",
+    }
