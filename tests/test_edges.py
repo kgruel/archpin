@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -331,6 +331,29 @@ def test_allow_computed_holds_computed_imports_and_unresolved_is_gone() -> None:
     }
     assert "unresolved" not in inspect.signature(imports).parameters
     assert "unresolved" not in inspect.signature(layers).parameters
+
+
+@pytest.mark.xfail(strict=True, raises=TypeError, reason="a Door takes only a count")
+def test_a_door_says_why_it_is_the_owner_as_an_exempt_says_why_it_is_debt() -> None:
+    door = cast(Any, archpin.Door)
+    why = "the adapter SDK opens other tools' databases and never reaches into storage"
+    doors = {
+        "owner": door(why, ref="adapters/README.md"),
+        "blank": door("  "),
+        "moved": door(why, count=2),
+        "typo": door(3),
+    }
+    report = Allow().check({"owner": 1, "blank": 1, "typo": 1}, rule="r", fix="fix", doors=doors)
+    assert {(f.kind, f.key, f.where) for f in report.findings} == {
+        ("BLANK_WHY", "blank", "doors"),
+        ("MISSING_DOOR", "moved", "doors"),
+        ("DECLARATION", "typo", "doors"),
+    }
+    by_key = {f.key: f for f in report.findings}
+    assert by_key["moved"].detail == f"the door is declared 2 ({why}), found 0"
+    assert by_key["typo"].detail == "Door.why is int, not str"
+    with pytest.raises(TypeError, match="why"):
+        door()
 
 
 def test_scope_gives_a_matcher_module_path_qualname_and_source() -> None:
