@@ -317,6 +317,27 @@ def test_a_layers_finding_names_both_layers_and_each_pin_location() -> None:
     ]
 
 
+def _allow_computed(allow: Allow) -> dict[str, Any]:
+    return {"allow_computed": allow}
+
+
+@pytest.mark.xfail(strict=True, raises=TypeError, reason="computed imports are held by unresolved=")
+def test_allow_computed_holds_computed_imports_and_unresolved_is_gone() -> None:
+    tree = Tree.from_sources(
+        {"app/__init__.py": "", "app/cli.py": "import importlib\ndef run(n):\n    importlib.import_module(n)\n"}
+    )
+    held = Allow(pin=1, entries={"app.cli::run[import_module]": Exempt("names come from the plugins table")})
+    imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", **_allow_computed(held)).check()
+    layers(tree, rule="r", groups={"app": ["app.*"]}, may_import={}, **_allow_computed(held)).check()
+    stale = imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", **_allow_computed(Allow(pin=1)))
+    assert {(f.kind, f.where) for f in stale.findings} == {
+        ("PIN", "computed-import allowlist"),
+        ("NEW", "app/cli.py:3"),
+    }
+    assert "unresolved" not in inspect.signature(imports).parameters
+    assert "unresolved" not in inspect.signature(layers).parameters
+
+
 def test_scope_gives_a_matcher_module_path_qualname_and_source() -> None:
     source = '"""doc"""\nclass K:\n    def f(self):\n        "fdoc"\n        return "text"\n'
     seen: list[tuple[str, str, str, bool, str | None]] = []
