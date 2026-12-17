@@ -348,3 +348,18 @@ def test_an_ill_typed_pin_has_each_fix_edit_the_sum_of_the_counts(pin: Any) -> N
         "COUNT_UP": "3 -> 4",
         "VANISHED": "3 -> 2",
     }
+
+
+@pytest.mark.parametrize("entries", [[], ("k",)])
+def test_an_allowlist_that_is_not_a_mapping_is_named_in_the_type_error(entries: Any) -> None:
+    tree = Tree.from_sources({"app/a.py": "import app.b\n", "app/b.py": ""})
+    bad, kind = Allow(entries=entries), type(entries).__name__
+    groups, may_import = {"app": ["app.*"]}, {"app": []}
+    with pytest.raises(TypeError, match=f"^allowlist entries is {kind},"):
+        imports(tree, rule="r", within=["app.*"], forbid=["app.b"], fix="fix", allow=bad)
+    with pytest.raises(TypeError, match=f"^unresolved allowlist entries is {kind},"):
+        imports(tree, rule="r", within=["app.*"], forbid=["app.b"], fix="fix", unresolved=bad)
+    with pytest.raises(TypeError, match=f"^allowlist entries is {kind},"):
+        layers(tree, rule="r", groups=groups, may_import=may_import, allow=bad)
+    with pytest.raises(TypeError, match=f"^unresolved allowlist entries is {kind},"):
+        layers(tree, rule="r", groups=groups, may_import=may_import, unresolved=bad)
