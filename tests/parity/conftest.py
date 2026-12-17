@@ -70,7 +70,7 @@ def _architecture_on_path(root: Path) -> Iterator[Callable[[str], ModuleType]]:
         del sys.modules[name]
     saved_path, saved_bytecode = list(sys.path), sys.dont_write_bytecode
     sys.path.insert(0, str(root / "tests"))
-    sys.dont_write_bytecode = True
+    sys.dont_write_bytecode = True  # never write bytecode into the siftd checkout
     try:
         yield lambda name: importlib.import_module(f"architecture.{name}")
     finally:

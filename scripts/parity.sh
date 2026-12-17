@@ -8,6 +8,7 @@ main() {
         echo "SIFTD_SRC (a siftd checkout) and FROZEN (the frozen snapshot) must both be set"
         exit 1
     fi
+    # Never write bytecode into the siftd checkout the lane reads.
     PYTHONDONTWRITEBYTECODE=1 run_uv pytest tests/parity/ -p no:cacheprovider -q -rs "$@"
 }
 
