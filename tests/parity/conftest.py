@@ -28,7 +28,7 @@ def pytest_collection_modifyitems(config, items):
         reason=f"parity lane: set SIFTD_SRC (a siftd checkout at {SIFTD_COMMIT[:8]}) and FROZEN (the frozen snapshot)"
     )
     for item in items:
-        if HERE in Path(str(item.fspath)).parents:
+        if HERE in Path(str(item.fspath)).parents and "siftd_root" in getattr(item, "fixturenames", ()):
             item.add_marker(skip)
 
 
