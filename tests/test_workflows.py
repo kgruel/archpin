@@ -133,7 +133,8 @@ def test_nothing_is_tested_built_or_uploaded_before_the_guard_passes() -> None:
     assert re.search(r"^    needs: guard$", jobs["ci"], re.M)
     assert re.search(r"^    uses: \./\.github/workflows/ci\.yml$", jobs["ci"], re.M)
     assert re.search(r"^    needs: \[guard, ci\]$", jobs["publish"], re.M)
-    assert not re.search(r"^    (?:if|continue-on-error):", jobs["guard"] + jobs["publish"], re.M)
+    for job in jobs.values():
+        assert not re.search(r"^    (?:if|continue-on-error):", job, re.M), "a job-level if: or continue-on-error:"
 
 
 def test_the_guard_step_is_a_name_and_a_script_and_nothing_else() -> None:
@@ -157,6 +158,12 @@ def _ci_steps() -> list[dict[str, str]]:
     jobs = _jobs("ci.yml")
     assert list(jobs) == ["check"], "ci.yml has one job, check"
     return _steps(jobs["check"])
+
+
+def test_ci_check_job_runs_and_fails_as_its_steps_do() -> None:
+    """A job-level ``if:`` would let a run skip the check, and ``continue-on-error:`` would let a
+    failing check pass, and with it the publish job that needs it."""
+    assert not re.search(r"^    (?:if|continue-on-error):", _jobs("ci.yml")["check"], re.M)
 
 
 def test_ci_runs_dev_check_and_nothing_else_that_checks_the_code() -> None:
