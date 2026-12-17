@@ -405,17 +405,14 @@ _EXEMPT = ("tests", "scripts")
 
 
 def _python_prose(source: str) -> list[tuple[int, str]]:
-    """Each docstring and ``#`` comment of a Python source, with the line it starts on."""
-    prose: list[tuple[int, str]] = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) and node.body:
-            first = node.body[0]
-            if (
-                isinstance(first, ast.Expr)
-                and isinstance(first.value, ast.Constant)
-                and isinstance(first.value.value, str)
-            ):
-                prose.append((first.lineno, first.value.value))
+    """Each docstring and ``#`` comment of a Python source, with the line it starts on. A docstring is
+    any statement that is a bare string: a module's, class's or function's, or one after an assignment
+    that documents the name assigned."""
+    prose = sorted(
+        (node.lineno, node.value.value)
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+    )
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     prose += [(token.start[0], token.string) for token in tokens if token.type == tokenize.COMMENT]
     return prose
@@ -459,7 +456,6 @@ def _checkout(root: Path, files: dict[str, str]) -> Path:
     return root
 
 
-@pytest.mark.xfail(strict=True, reason="only the first statement of a body is read as a docstring")
 def test_an_attribute_docstring_is_prose() -> None:
     source = 'X = 1\n"""From siftd."""\nclass K:\n    y = 2\n    """See DESIGN.md#gone."""\n'
     assert _python_prose(source) == [(2, "From siftd."), (5, "See DESIGN.md#gone.")]
