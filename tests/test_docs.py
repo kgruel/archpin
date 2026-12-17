@@ -499,7 +499,13 @@ def _path_suffixes(names: list[str]) -> set[str]:
 
 
 def _line_citations(text: str, files: set[str]) -> list[str]:
-    return [m.group() for m in _LINE_CITE.finditer(text) if m.group(1) is None or m.group(1) in files]
+    """Each line citation in ``text`` of a path in ``files``. A leading ``./`` or ``../`` is dropped
+    before the path is looked up."""
+    return [
+        m.group()
+        for m in _LINE_CITE.finditer(text)
+        if m.group(1) is None or re.sub(r"^(?:\.\.?/)+", "", m.group(1)) in files
+    ]
 
 
 def test_the_line_citation_pattern() -> None:
@@ -512,7 +518,6 @@ def test_the_line_citation_pattern() -> None:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="a ../ or ./ prefix hides the path from the file list")
 def test_a_relative_line_citation_is_still_a_line_citation() -> None:
     text = "See `../DESIGN.md:42`, ./src/x.py:3-4 and ../../x.py#L9."
     assert _line_citations(text, {"DESIGN.md", "src/x.py", "x.py"}) == ["../DESIGN.md:42", "./src/x.py:3-4", ".py#L9"]
