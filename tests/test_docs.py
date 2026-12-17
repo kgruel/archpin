@@ -707,6 +707,23 @@ def test_the_readme_link_rules() -> None:
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="only a double-quoted title or attribute is read")
+def test_a_link_with_a_single_quoted_or_parenthesised_title_is_read() -> None:
+    text = "\n".join(
+        [
+            "[a](docs/a.md 'title') [b](docs/b.md (title)) [c](docs/c.md \"title\")",
+            "<a href='https://github.com/o/r/blob/main/D.md'>d</a> <img src='logo.png'>",
+        ]
+    )
+    assert _readme_link_problems(text, "https://github.com/o/r", "1.0.0", {"D.md"}) == [
+        "docs/a.md: relative, so PyPI cannot follow it; use https://github.com/o/r/blob/v1.0.0/<path>",
+        "docs/b.md: relative, so PyPI cannot follow it; use https://github.com/o/r/blob/v1.0.0/<path>",
+        "docs/c.md: relative, so PyPI cannot follow it; use https://github.com/o/r/blob/v1.0.0/<path>",
+        "https://github.com/o/r/blob/main/D.md: pinned to main, not v1.0.0",
+        "logo.png: relative, so PyPI cannot follow it; use https://github.com/o/r/blob/v1.0.0/<path>",
+    ]
+
+
 def test_readme_links_to_repository_files_pin_the_release_tag() -> None:
     """PyPI shows README.md for the installed version, so a link to another file in the repository is
     absolute and pinned to the tag v<project.version>, not a branch."""
