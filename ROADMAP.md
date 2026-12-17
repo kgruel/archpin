@@ -36,7 +36,6 @@ Notes:
 
 | ID | Item | Status |
 |---|---|---|
-| R1 | CI runs a different check than `./dev check` | Undecided. CI runs ty and ruff over the whole project and Python 3.12 to 3.14. `./dev check` runs `src/`, `tests/` and `examples/` on 3.12 only. `tests/test_workflows.py` fails when `./dev check` runs a tool CI does not. Neither runs the opt-in parity lane, `./dev parity`. Simplest fix: CI runs `./dev check`, with the interpreter as a parameter of `run_uv` |
 | R2 | Local runs cover only Python 3.12 | CI alone exercises 3.13 and 3.14 |
 | R3 | Unverified publish state (no network) | Check whether tag `v0.1.0` is pushed and whether 0.1.0 is on PyPI |
 | R4 | README links point at `main` on GitHub | Undecided. A PyPI release page shows `main`'s docs, not the release's |
