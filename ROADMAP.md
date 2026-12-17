@@ -11,7 +11,7 @@ Open items only. [CHANGELOG.md](CHANGELOG.md) records what is done.
 Notes on X2:
 
 - A caller can key review lanes on `VANISHED`, `COUNT_DOWN`, `NEW` and `COUNT_UP`. Renaming `VANISHED` would move paid debt into a blocking lane.
-- If kind names become contract, say so in DESIGN.md and pin `KINDS` against the Findings table in a test.
+- If kind names become contract, say so in DESIGN.md and pin `KINDS_BY_PRIORITY` against the Findings table in a test.
 
 ## Deferred, with the trigger that revives each
 
