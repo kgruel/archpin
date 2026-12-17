@@ -184,18 +184,19 @@ def test_a_duplicate_module_name_names_the_remedy(tmp_path: Path) -> None:
     )
 
 
-def test_load_handles_encoding_bom_pycache_directories_and_corrupt_bytes(tmp_path: Path) -> None:
+def test_load_handles_encoding_bom_line_endings_pycache_directories_and_corrupt_bytes(tmp_path: Path) -> None:
     pkg = tmp_path / "pkg"
     (pkg / "folder.py").mkdir(parents=True)
     (pkg / "__pycache__").mkdir()
     (pkg / "__pycache__" / "stale.py").write_text("import stale\n")
     (pkg / "__init__.py").write_bytes(b"\xef\xbb\xbfx = 1\r\ny = 2\r\n")
     (pkg / "latin.py").write_bytes("# -*- coding: latin-1 -*-\nname = 'café'\n".encode("latin-1"))
+    (pkg / "classic_mac.py").write_bytes(b"x = 1\ry = 2\r")
     (pkg / "corrupt.py").write_bytes(b"x = '\xff'\n")
 
     tree = Tree.load(pkg, repo=tmp_path)
-    assert tree.modules == {"pkg", "pkg.latin", "pkg.corrupt"}
-    assert tree.lines() == {"pkg/__init__.py": 2, "pkg/latin.py": 2, "pkg/corrupt.py": 1}
+    assert tree.modules == {"pkg", "pkg.latin", "pkg.classic_mac", "pkg.corrupt"}
+    assert tree.lines() == {"pkg/__init__.py": 2, "pkg/latin.py": 2, "pkg/classic_mac.py": 2, "pkg/corrupt.py": 1}
     report = sites(tree, literal("café", label="cafe"), rule="r", fix="")
     assert report.found == {"pkg.latin::<module>[cafe]": 1}
     assert report.keys("UNPARSABLE") == {"pkg/corrupt.py"}, report.render()
