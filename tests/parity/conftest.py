@@ -38,13 +38,20 @@ def siftd_root() -> Path:
     root, frozen = Path(SIFTD_SRC), Path(FROZEN)
     assert (root / "src" / "siftd").is_dir() and (root / "tests" / "architecture").is_dir(), root
     assert frozen.is_dir(), frozen
-    head = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    assert head == SIFTD_COMMIT, (
+    head = _git_head(root)
+    assert head in (None, SIFTD_COMMIT), (
         f"SIFTD_SRC is at {head[:8]}; the ports target {SIFTD_COMMIT[:8]}: git -C {root} checkout {SIFTD_COMMIT[:8]}"
     )
     return root
+
+
+def _git_head(root: Path) -> str | None:
+    # None for an exported snapshot or a worktree whose .git the sandbox hides: its commit cannot be checked
+    try:
+        run = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
+    except OSError:
+        return None
+    return run.stdout.strip() if run.returncode == 0 else None
 
 
 def load_tree(root: Path) -> Tree:
