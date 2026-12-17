@@ -12,6 +12,7 @@
 
 ### Changed
 
+- **Breaking:** `imports()` and `layers()` take the computed-import allowlist as `allow_computed=`, not `unresolved=`, and its findings name the `computed-import allowlist`. The old name read like the `UNRESOLVABLE` finding, which is a different case. Migrate: rename `unresolved=` to `allow_computed=`.
 - `publish.yml` fails unless the ref is the tag `refs/tags/v` plus `project.version`, so a tag pushed without a version bump, or a manual dispatch from a branch (even one named like the tag), no longer ends green with nothing uploaded. The guard is its own job, and both CI and the publish job need it, so a wrong ref tests, builds and uploads nothing. `tests/test_workflows.py` runs the guard's script against drawn tag and branch names.
 - CI runs `./dev check`, and nothing else that checks the code, under each Python in the matrix. `run_uv` reads `UV_PYTHON`, which CI sets per cell, and runs 3.12 when it is unset.
 - README.md links to other files in the repository pin the tag `v<project.version>`, so the PyPI page links the docs of the installed version.

@@ -73,7 +73,7 @@ GROUPS = {group: [f"siftd.{top}.*" for top, g in TOP_GROUPS.items() if g == grou
 PACKAGE_ROOT_MODULE_ONLY = "siftd"
 GROUPS["api"].append(PACKAGE_ROOT_MODULE_ONLY)
 
-UNRESOLVED = Allow(
+ALLOW_COMPUTED = Allow(
     pin=5,
     entries={
         "siftd.api.search::__getattr__[import_module]": Exempt("lazy re-export of a literal table of siftd modules"),
@@ -88,7 +88,7 @@ UNRESOLVED = Allow(
 
 
 def test_import_rules(tree: Tree):
-    layers(tree, rule="layers", groups=GROUPS, may_import=ALLOWED_DEPS, unresolved=UNRESOLVED).check()
+    layers(tree, rule="layers", groups=GROUPS, may_import=ALLOWED_DEPS, allow_computed=ALLOW_COMPUTED).check()
 
 
 def test_runtime_modules_are_acyclic(tree: Tree):

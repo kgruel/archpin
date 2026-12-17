@@ -194,7 +194,7 @@ Any reference to one of `names`: a bare name in any context, an attribute, or th
 COMPUTED_IMPORT: Matcher  # descend=True
 ```
 
-An import no edge can describe, labelled by the function name. The cases are listed in [DESIGN.md](../DESIGN.md#diagnostics-and-computed-imports). Matching is by callee name on any receiver. `imports` and `layers` run it for `unresolved=`.
+An import no edge can describe, labelled by the function name. The cases are listed in [DESIGN.md](../DESIGN.md#diagnostics-and-computed-imports). Matching is by callee name on any receiver. `imports` and `layers` run it for `allow_computed=`.
 
 ## Rules
 
@@ -221,7 +221,7 @@ Counts every site `match` labels and holds the counts exactly against `doors` an
 ```python
 imports(tree: Tree, *, rule: str, within: Iterable[str], fix: str, forbid: Iterable[str] = (),
         only: Iterable[str] | None = None, stdlib: bool = True, kinds: frozenset[Kind] = RUNTIME,
-        allow: Allow = Allow(), exclude: Iterable[str] = (), unresolved: Allow | None = None) -> Report
+        allow: Allow = Allow(), exclude: Iterable[str] = (), allow_computed: Allow | None = None) -> Report
 ```
 
 Imports by the selected modules that `forbid` names, or that `only` does not.
@@ -230,7 +230,7 @@ Imports by the selected modules that `forbid` names, or that `only` does not.
 - `stdlib=True` admits any `sys.stdlib_module_names` root under `only`.
 - `from pkg import name` is checked as `pkg.name` when `pkg` is a strict parent of an entry. With `only=["app.api"]`, `from app import Config` is reported as `app.Config`.
 - Keys are `module -> imported`, counted once per pair.
-- `unresolved` holds computed imports. When `None`, they are checked against an empty allowlist if `only` is given, and ignored if only `forbid` is given.
+- `allow_computed` is the allowlist for computed imports. When `None`, they are checked against an empty allowlist if `only` is given, and ignored if only `forbid` is given.
 - `DECLARATION` when neither `forbid` nor `only` is given, plus the selection declarations of `sites`.
 - `Report.found` holds the import keys and the computed-import keys.
 
@@ -238,7 +238,7 @@ Imports by the selected modules that `forbid` names, or that `only` does not.
 
 ```python
 layers(tree: Tree, *, rule: str, groups: Mapping[str, Iterable[str]], may_import: Mapping[str, Iterable[str]],
-       kinds: frozenset[Kind] = RUNTIME, allow: Allow = Allow(), unresolved: Allow = Allow()) -> Report
+       kinds: frozenset[Kind] = RUNTIME, allow: Allow = Allow(), allow_computed: Allow = Allow()) -> Report
 ```
 
 Every module belongs to one group. A group imports only itself and what `may_import` lists. The group graph is acyclic.

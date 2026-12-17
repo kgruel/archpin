@@ -31,7 +31,7 @@ def test_every_cross_group_edge_has_the_same_groups(siftd_root, tree):
             assert sg is not None and tg is not None
             if sg != tg:
                 theirs.add((source, target, sg, tg))
-    report = layers(tree, rule="nothing allowed", groups=port.GROUPS, may_import={}, unresolved=port.UNRESOLVED)
+    report = layers(tree, rule="nothing allowed", groups=port.GROUPS, may_import={}, allow_computed=port.ALLOW_COMPUTED)
     ours = set()
     for finding in report.findings:
         assert finding.kind == "NEW", finding
@@ -78,7 +78,11 @@ def test_a_planted_layer_violation_fails_both(planted, plant):
     with pytest.raises(CAUGHT):
         mod.test_import_rules()
     report = layers(
-        load_tree(copy), rule="layers", groups=port.GROUPS, may_import=port.ALLOWED_DEPS, unresolved=port.UNRESOLVED
+        load_tree(copy),
+        rule="layers",
+        groups=port.GROUPS,
+        may_import=port.ALLOWED_DEPS,
+        allow_computed=port.ALLOW_COMPUTED,
     )
     expected = (
         {"siftd.rogue"} if plant == "a new top-level module" else {"siftd.storage.sql_helpers -> siftd.api.search"}
@@ -89,10 +93,12 @@ def test_a_planted_layer_violation_fails_both(planted, plant):
 def test_the_root_package_is_exact_so_a_new_module_is_not_absorbed(planted):
     tree = load_tree(planted(PLANTS["a new top-level module"]))
     as_prefix = {**port.GROUPS, "api": [*port.GROUPS["api"][:-1], "siftd.*"]}
-    absorbed = layers(tree, rule="prefix", groups=as_prefix, may_import=port.ALLOWED_DEPS, unresolved=port.UNRESOLVED)
+    absorbed = layers(
+        tree, rule="prefix", groups=as_prefix, may_import=port.ALLOWED_DEPS, allow_computed=port.ALLOW_COMPUTED
+    )
     assert absorbed.findings == ()
     assert layers(
-        tree, rule="exact", groups=port.GROUPS, may_import=port.ALLOWED_DEPS, unresolved=port.UNRESOLVED
+        tree, rule="exact", groups=port.GROUPS, may_import=port.ALLOWED_DEPS, allow_computed=port.ALLOW_COMPUTED
     ).keys("UNGROUPED") == {"siftd.rogue"}
 
 
@@ -126,6 +132,6 @@ def test_planted_httpx_and_sqlite3_fail_both(planted):
             ported(tree)
 
 
-def test_unresolved_imports_are_the_five_siftd_leaves_outside_its_graph(tree):
-    report = sites(tree, COMPUTED_IMPORT, rule="computed", fix="", allow=port.UNRESOLVED)
+def test_computed_imports_are_the_five_siftd_leaves_outside_its_graph(tree):
+    report = sites(tree, COMPUTED_IMPORT, rule="computed", fix="", allow=port.ALLOW_COMPUTED)
     assert report.findings == () and len(report.found) == 5

@@ -486,7 +486,7 @@ def test_any_coding_cookie_is_read_or_unparsable_never_raised(codec: str, body: 
     stdlib=st.booleans(),
     kinds=st.sampled_from([RUNTIME, ALL, frozenset[Kind]({"eager"})]),
     use_exclude=st.booleans(),
-    pass_unresolved=st.booleans(),
+    pass_allow_computed=st.booleans(),
 )
 def test_imports_rule_matches_reference_oracle(
     pkg: SynthPackage,
@@ -496,16 +496,16 @@ def test_imports_rule_matches_reference_oracle(
     stdlib: bool,
     kinds: frozenset[Kind],
     use_exclude: bool,
-    pass_unresolved: bool,
+    pass_allow_computed: bool,
 ) -> None:
     tree = Tree.from_sources(pkg.sources)
     within = ("app.*",)
     exclude = ("app.sub.*",) if (use_exclude and any(_ref_match("app.sub.*", m) for m in pkg.mods)) else ()
     forbid = tuple(forbid_choices) if mode in ("forbid", "both") else ()
     only = tuple(only_choices) if mode in ("only", "both") else None
-    unresolved = Allow() if pass_unresolved else None
+    allow_computed = Allow() if pass_allow_computed else None
 
-    def run(*, allow: Allow = Allow(), unres: Allow | None = unresolved) -> Report:
+    def run(*, allow: Allow = Allow(), computed: Allow | None = allow_computed) -> Report:
         return imports(
             tree,
             rule="imp",
@@ -516,12 +516,12 @@ def test_imports_rule_matches_reference_oracle(
             stdlib=stdlib,
             kinds=kinds,
             allow=allow,
-            unresolved=unres,
+            allow_computed=computed,
             fix="fix import",
         )
 
     report = run()
-    audit_computed = only is not None or unresolved is not None
+    audit_computed = only is not None or allow_computed is not None
     selected, edge_found, comp_found = _ref_imports_oracle(
         pkg,
         within=within,
@@ -550,7 +550,7 @@ def test_imports_rule_matches_reference_oracle(
             if audit_computed
             else None
         )
-        run(allow=allow_edges, unres=allow_comp).check()
+        run(allow=allow_edges, computed=allow_comp).check()
 
 
 @st.composite
@@ -648,7 +648,7 @@ def test_layers_rule_matches_reference_oracle_and_is_order_independent(
             allow=Allow(
                 pin=sum(violations.values()), entries={k: Exempt("debt", count=n) for k, n in violations.items()}
             ),
-            unresolved=Allow(
+            allow_computed=Allow(
                 pin=sum(comp_found.values()), entries={k: Exempt("audited", count=n) for k, n in comp_found.items()}
             ),
         ).check()

@@ -72,7 +72,7 @@ def runtime_deps(tree: Tree) -> Report:
         rule="runtime deps",
         within=["textkit.*"],
         only=["textkit", "wcwidth"],
-        unresolved=FACADES,
+        allow_computed=FACADES,
         fix="wcwidth is the one vetted runtime dependency: defer the import under TYPE_CHECKING or vet it",
     )
 

@@ -63,7 +63,7 @@ assert imports(tree, kinds=ALL, **kw).keys() == {"app.cli -> sqlite3", "app.cli 
 - To forbid an import at load time, pass `kinds=frozenset({"eager"})`.
 - To let only some modules import X, select the package with `within=` and pass those modules as `exclude=`.
 - To allow only a set of imports, use `only=`.
-- To hold computed imports, pass `unresolved=`. Without it, `forbid=` ignores them:
+- To hold computed imports, pass `allow_computed=`. Without it, `forbid=` ignores them:
 
 ```python runnable
 from archpin import Allow, Exempt, Tree, imports
@@ -77,10 +77,10 @@ tree = Tree.from_sources(
 )
 kw = dict(rule="cli is thin", within=["app.cli"], forbid=["app.storage"], fix="call app.api")
 assert imports(tree, **kw).findings == ()
-assert imports(tree, unresolved=Allow(), **kw).keys("NEW") == {"app.cli::plugin[import_module]"}
+assert imports(tree, allow_computed=Allow(), **kw).keys("NEW") == {"app.cli::plugin[import_module]"}
 
 LOADERS = Allow(pin=1, entries={"app.cli::plugin[import_module]": Exempt("names come from the plugins table")})
-imports(tree, unresolved=LOADERS, **kw).check()
+imports(tree, allow_computed=LOADERS, **kw).check()
 ```
 
 ## Pin a layer order
@@ -106,7 +106,7 @@ CLI_READS_STORE = Allow(pin=1, entries={"app.cli -> app.store": Exempt("status r
 layers(tree, rule="layers", groups=GROUPS, may_import=MAY, allow=CLI_READS_STORE).check()
 ```
 
-A first run on a real tree needs groups for every module, not only debt. Every ungrouped module is an `UNGROUPED` finding, and every computed import needs an entry in `unresolved=`.
+A first run on a real tree needs groups for every module, not only debt. Every ungrouped module is an `UNGROUPED` finding, and every computed import needs an entry in `allow_computed=`.
 
 ## Pin a single door
 

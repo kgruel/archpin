@@ -62,7 +62,7 @@ def _count(hits: list[Hit], per: str) -> tuple[dict[str, int], dict[str, str]]:
     return found, where
 
 
-def _unresolved(
+def _computed_imports(
     tree: Tree, rule: str, allow: Allow, kinds: frozenset[Kind], within: Iterable[str] = (), exclude: Iterable[str] = ()
 ) -> tuple[dict[str, int], list[Finding]]:
     found, where = _count(tree._hits(COMPUTED_IMPORT, within, exclude, typing="typing" in kinds), "scope")
@@ -71,9 +71,9 @@ def _unresolved(
         rule=rule,
         allow=allow,
         where=where,
-        fix="this import is invisible to the rule: import the module literally, or declare the site in unresolved= "
+        fix="this import is invisible to the rule: import the module literally, or declare the site in allow_computed= "
         "with why it cannot break the rule",
-        allowlist_name="unresolved allowlist",
+        allowlist_name="computed-import allowlist",
     )
     return found, findings
 
@@ -116,7 +116,7 @@ def imports(
     kinds: frozenset[Kind] = RUNTIME,
     allow: Allow = Allow(),
     exclude: Iterable[str] = (),
-    unresolved: Allow | None = None,
+    allow_computed: Allow | None = None,
 ) -> Report:
     """Imports by the selected modules that `forbid` names, or that `only` does not.
 
@@ -125,7 +125,7 @@ def imports(
     an entry, so `from urllib import parse` and `from urllib import request` are told apart; and
     `from pkg import *` is forbidden when an entry of `forbid` is below `pkg`.
     Keys are `module -> imported`, counted once each. Computed imports (`COMPUTED_IMPORT`) in the
-    selection are held against `unresolved`; when it is None they are checked against an empty
+    selection are held against `allow_computed`; when it is None they are checked against an empty
     allowlist if `only` is given (an allow-only claim cannot see past them) and ignored otherwise.
     """
     within, exclude, forbid = tuple(within), tuple(exclude), tuple(forbid)
@@ -161,8 +161,8 @@ def imports(
             found[key] = 1
             where.setdefault(key, f"{edge.path}:{edge.line}")
     findings += ledger(found, rule=rule, fix=fix, allow=allow, where=where)
-    if unresolved is not None or only is not None:
-        computed, computed_findings = _unresolved(tree, rule, unresolved or Allow(), kinds, within, exclude)
+    if allow_computed is not None or only is not None:
+        computed, computed_findings = _computed_imports(tree, rule, allow_computed or Allow(), kinds, within, exclude)
         found.update(computed)
         findings += computed_findings
     return Report(rule, len(selected), tuple(sort_findings(findings)), found)
@@ -176,14 +176,14 @@ def layers(
     may_import: Mapping[str, Iterable[str]],
     kinds: frozenset[Kind] = RUNTIME,
     allow: Allow = Allow(),
-    unresolved: Allow = Allow(),
+    allow_computed: Allow = Allow(),
 ) -> Report:
     """Every module belongs to one group; a group imports only itself and what `may_import` lists.
 
     Group patterns: `a.b` is exactly that module, `a.b.*` is it and everything below; an exact
     pattern beats a subtree, a deeper subtree beats a shallower one. An ungrouped module fails, as
     does an import of an ungrouped module under the tree's own top-level packages. The group graph
-    must be acyclic. Every computed import of the given `kinds` must be declared in `unresolved`,
+    must be acyclic. Every computed import of the given `kinds` must be declared in `allow_computed`,
     because no edge can say what it reaches.
     """
     findings = _problems(tree, rule)
@@ -299,7 +299,7 @@ def layers(
         fix="route the import through a group the source may import; if the source group truly needs the target "
         "group, that is a layering decision: add it to may_import",
     )
-    computed, computed_findings = _unresolved(tree, rule, unresolved, kinds)
+    computed, computed_findings = _computed_imports(tree, rule, allow_computed, kinds)
     found.update(computed)
     findings += computed_findings
     return Report(rule, len(tree.modules), tuple(sort_findings(findings)), found)

@@ -53,7 +53,7 @@ The tests in `tests/` check these for every rule.
   - `__import__` with a `level`, a non-literal `fromlist`, or `*` or `**` arguments.
   - Any `spec_from_file_location`.
   - A rename of any of those three.
-- `layers()` requires every computed import to be declared in `unresolved=`. `imports()` requires the same when `only=` is given or `unresolved=` is passed. `forbid=` alone ignores computed imports. A computed import under `if TYPE_CHECKING:` counts only when the rule's `kinds` include `typing`. `kinds` filters no other computed import.
+- `layers()` requires every computed import to be declared in `allow_computed=`. `imports()` requires the same when `only=` is given or `allow_computed=` is passed. `forbid=` alone ignores computed imports. A computed import under `if TYPE_CHECKING:` counts only when the rule's `kinds` include `typing`. `kinds` filters no other computed import.
 - `Allow.check` reports neither `UNPARSABLE` nor `UNRESOLVABLE`. A population computed from a `Tree` is blind to unparsable modules, so run at least one built-in rule on the same tree.
 
 ## On-disk formats and key grammar
@@ -115,7 +115,7 @@ A report lists findings in this order:
 
 ## Cost
 
-Import edges are computed once, when the tree is built, so `imports(forbid=)` is nearly free. `sites()` walks its selection on every call. `layers()`, and `imports()` given `only=` or `unresolved=`, walk again for computed imports. Nothing is cached between calls.
+Import edges are computed once, when the tree is built, so `imports(forbid=)` is nearly free. `sites()` walks its selection on every call. `layers()`, and `imports()` given `only=` or `allow_computed=`, walk again for computed imports. Nothing is cached between calls.
 
 | Tree | Build | Per `sites()` call |
 |---|---|---|

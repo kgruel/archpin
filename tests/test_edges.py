@@ -306,30 +306,25 @@ def test_a_layers_finding_names_both_layers_and_each_pin_location() -> None:
         groups={"cli": ["app.cli"], "api": ["app.api"], "storage": ["app.db"]},
         may_import={"cli": ["api"], "api": ["storage"]},
         allow=Allow(pin=1),
-        unresolved=Allow(pin=1),
+        allow_computed=Allow(pin=1),
     )
     edge_finding = next(f for f in layer_rep.findings if f.key == "app.cli -> app.db")
     assert "cli -> storage; cli may import: api" in edge_finding.detail
     assert edge_finding.where == "app/cli.py:3"
     assert sorted((f.kind, f.where) for f in layer_rep.findings if f.kind == "PIN") == [
         ("PIN", "allowlist"),
-        ("PIN", "unresolved allowlist"),
+        ("PIN", "computed-import allowlist"),
     ]
 
 
-def _allow_computed(allow: Allow) -> dict[str, Any]:
-    return {"allow_computed": allow}
-
-
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="computed imports are held by unresolved=")
 def test_allow_computed_holds_computed_imports_and_unresolved_is_gone() -> None:
     tree = Tree.from_sources(
         {"app/__init__.py": "", "app/cli.py": "import importlib\ndef run(n):\n    importlib.import_module(n)\n"}
     )
     held = Allow(pin=1, entries={"app.cli::run[import_module]": Exempt("names come from the plugins table")})
-    imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", **_allow_computed(held)).check()
-    layers(tree, rule="r", groups={"app": ["app.*"]}, may_import={}, **_allow_computed(held)).check()
-    stale = imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", **_allow_computed(Allow(pin=1)))
+    imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", allow_computed=held).check()
+    layers(tree, rule="r", groups={"app": ["app.*"]}, may_import={}, allow_computed=held).check()
+    stale = imports(tree, rule="r", within=["app.*"], only=["app"], fix="fix", allow_computed=Allow(pin=1))
     assert {(f.kind, f.where) for f in stale.findings} == {
         ("PIN", "computed-import allowlist"),
         ("NEW", "app/cli.py:3"),
@@ -382,12 +377,12 @@ def test_an_allowlist_that_is_not_a_mapping_is_named_in_the_type_error(entries: 
     groups, may_import = {"app": ["app.*"]}, {"app": []}
     with pytest.raises(TypeError, match=f"^allowlist entries is {kind},"):
         imports(tree, rule="r", within=["app.*"], forbid=["app.b"], fix="fix", allow=bad)
-    with pytest.raises(TypeError, match=f"^unresolved allowlist entries is {kind},"):
-        imports(tree, rule="r", within=["app.*"], forbid=["app.b"], fix="fix", unresolved=bad)
+    with pytest.raises(TypeError, match=f"^computed-import allowlist entries is {kind},"):
+        imports(tree, rule="r", within=["app.*"], forbid=["app.b"], fix="fix", allow_computed=bad)
     with pytest.raises(TypeError, match=f"^allowlist entries is {kind},"):
         layers(tree, rule="r", groups=groups, may_import=may_import, allow=bad)
-    with pytest.raises(TypeError, match=f"^unresolved allowlist entries is {kind},"):
-        layers(tree, rule="r", groups=groups, may_import=may_import, unresolved=bad)
+    with pytest.raises(TypeError, match=f"^computed-import allowlist entries is {kind},"):
+        layers(tree, rule="r", groups=groups, may_import=may_import, allow_computed=bad)
 
 
 CYCLE_REPORT = """
