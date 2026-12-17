@@ -30,9 +30,11 @@ class Exempt:
 
 @dataclass(frozen=True)
 class Door:
-    """A permanent owner: the place a rule says the property must live. Must be found, at exactly `count`."""
+    """A permanent owner: the place a rule says the property must live, and why. Must be found, at exactly `count`."""
 
+    why: str
     count: int = 1
+    ref: str | None = None
 
 
 @dataclass(frozen=True)
@@ -197,6 +199,16 @@ def ledger(
                 "declared both as an Exempt and as a Door",
                 "a site is either debt (Exempt) or its permanent owner (Door), not both",
             )
+        if bad := _wrong_type_name(door.why, str):
+            add("DECLARATION", key, "doors", f"Door.why is {bad}, not str", "write the reason as text in why=")
+        elif not door.why.strip():
+            add(
+                "BLANK_WHY",
+                key,
+                "doors",
+                "the door gives no reason",
+                "write why this site is the permanent owner in Door(why=...)",
+            )
         if bad := _wrong_type_name(door.count, int):
             add("DECLARATION", key, "doors", f"Door.count is {bad}, not int", "a count is an int, at least 1")
             continue
@@ -211,11 +223,12 @@ def ledger(
         door = countable_doors.get(key)
         if door is not None:
             if n == 0:
+                why = door.why.strip() if isinstance(door.why, str) else ""
                 add(
                     "MISSING_DOOR",
                     key,
                     "doors",
-                    f"the door is declared {door.count}, found 0",
+                    f"the door is declared {door.count} ({why or 'no reason'}), found 0",
                     "no site matches this door: if the owner moved, point the Door at its new key; if it does not "
                     "exist, create it",
                 )
@@ -225,7 +238,7 @@ def ledger(
                     key,
                     at,
                     f"the door is declared {door.count}, found {n}",
-                    f"{fix}; if the owner itself changed, set Door(count={n})",
+                    f"{fix}; if the owner itself changed, set count {door.count} -> {n}",
                 )
         elif exempt is not None:
             pin_after = pin_for_fixes + n - exempt.count

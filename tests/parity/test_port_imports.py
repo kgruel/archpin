@@ -1,6 +1,8 @@
 from graphlib import TopologicalSorter
 
-from archpin import Allow, Door, Exempt, Matcher, Tree, imports, layers, sites
+from test_port_doors import ADAPTER_SDK
+
+from archpin import Allow, Exempt, Matcher, Tree, imports, layers, sites
 
 ALLOWED_DEPS: dict[str, list[str]] = {
     "domain": [],
@@ -123,6 +125,6 @@ def test_no_sqlite3_connect_outside_storage(tree: Tree):
         Matcher(_sqlite3_connect, descend=True),
         rule="sqlite3.connect lives in storage",
         exclude=["siftd.storage.*"],
-        doors={"siftd.adapters.sdk::open_external_db[sqlite3.connect]": Door()},
+        doors={"siftd.adapters.sdk::open_external_db[sqlite3.connect]": ADAPTER_SDK},
         fix="open databases with open_database() or open_embeddings_db()",
     ).check()

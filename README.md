@@ -32,7 +32,7 @@ def test_one_decoder():
         TREE,
         call_to("frombuffer"),
         rule="one vector decoder",
-        doors={"app.storage.vectors::load[frombuffer]": Door()},
+        doors={"app.storage.vectors::load[frombuffer]": Door("the one loader decodes stored vectors")},
         fix="read vectors through app.storage.vectors.load",
     ).check()
 

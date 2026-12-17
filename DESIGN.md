@@ -6,11 +6,11 @@ Why `archpin` behaves as it does: invariants, edge cases and limits. For install
 
 - **`Exempt`** is debt. It says why one site may break the rule and how many times. Exemptions live in an `Allow`.
 - **`Allow.pin`** must equal the sum of every `Exempt.count` in it. Adding or growing an exemption takes two edits, and the second changes a number a reviewer sees in the diff.
-- **`Door`** is a permanent owner: the one place the rule's subject is meant to live. Doors are passed as `doors=`, never inside an `Allow`, and do not count toward the pin.
+- **`Door`** is a permanent owner: the one place the rule's subject is meant to live. It says why that place is the owner, as an `Exempt` says why a site is debt. Doors are passed as `doors=`, never inside an `Allow`, and do not count toward the pin.
 - **Every count is exact.** A site that grows fails. A site that shrinks fails until its count is lowered. An entry whose site is gone fails until the entry is deleted.
 - **`archpin` claims locations, not verdicts.** A rule says "these 11 sites", never "this is safe at run time". Keep the test that holds the verdict next to the rule.
 - **Fix text computes its pin target from the declared pin alone.** The pin edits of two findings therefore do not compose. Make the entry edits, then take the pin from the next run's `PIN` finding.
-- **`BLANK_WHY` fires only on an empty or whitespace `why`.** A placeholder such as `"TODO"` passes. A printer that emits placeholders would become an accept flag, so print `Exempt("")`.
+- **`BLANK_WHY` fires only on an empty or whitespace `why`, on an `Exempt` or a `Door`.** A placeholder such as `"TODO"` passes. A printer that emits placeholders would become an accept flag, so print `Exempt("")`.
 
 ## Invariants
 
@@ -88,7 +88,7 @@ A report lists findings in this order:
 | `VANISHED` | An exemption's site is gone. |
 | `MISSING_DOOR` | No site matches a declared door. |
 | `PIN` | The pin is not the sum of the counts. |
-| `BLANK_WHY` | An exemption gives no reason. |
+| `BLANK_WHY` | An exemption or a door gives no reason. |
 
 ## Limits and where the work goes instead
 

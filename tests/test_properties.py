@@ -689,6 +689,8 @@ def _ref_ledger_kinds(found: dict[str, int], allow: Allow, doors: dict[str, Any]
             continue
         if k in allow.entries:
             out[("DECLARATION", k)] += 1
+        if not door.why.strip():
+            out[("BLANK_WHY", k)] += 1
         if door.count < 1:
             out[("DECLARATION", k)] += 1
     for k in set(pop) | set(allow.entries) | set(doors):
@@ -714,7 +716,13 @@ def _ref_ledger_kinds(found: dict[str, int], allow: Allow, doors: dict[str, Any]
             st.just("wrong_type"),
         ),
     ),
-    door_specs=st.dictionaries(LEDGER_KEYS, st.one_of(st.integers(min_value=0, max_value=4), st.just("wrong_type"))),
+    door_specs=st.dictionaries(
+        LEDGER_KEYS,
+        st.one_of(
+            st.tuples(st.sampled_from(["the owner", "", "   "]), st.integers(min_value=0, max_value=4)),
+            st.just("wrong_type"),
+        ),
+    ),
     pin_delta=st.integers(min_value=-2, max_value=2),
 )
 def test_ledger_algebra_matches_reference_oracle(
@@ -727,12 +735,12 @@ def test_ledger_algebra_matches_reference_oracle(
     valid_sum = 0
     for k, spec in exempt_specs.items():
         if spec == "wrong_type":
-            entries[k] = Door()
+            entries[k] = Door("the owner")
         else:
             why, cnt = spec
             entries[k] = Exempt(why, count=cnt)
             valid_sum += cnt
-    doors: dict[str, Any] = {k: (Exempt("x") if v == "wrong_type" else Door(count=v)) for k, v in door_specs.items()}
+    doors: dict[str, Any] = {k: (Exempt("x") if v == "wrong_type" else Door(*v)) for k, v in door_specs.items()}
     allow = Allow(pin=valid_sum + pin_delta, entries=entries)
     report = allow.check(found, rule="alg", fix="fix it", doors=doors)
 
@@ -769,7 +777,7 @@ def test_ledger_shrink_only_perturbation_laws(
         pin=sum(exempt_counts.values()),
         entries={k: Exempt("legitimate debt", count=c) for k, c in exempt_counts.items()},
     )
-    doors = {k: Door(count=c) for k, c in door_counts.items()}
+    doors = {k: Door("the owner", count=c) for k, c in door_counts.items()}
 
     allow.check(found, rule="r", fix="fix", doors=doors).check()
     assert allow.check({**found, "unlisted": 1}, rule="r", fix="fix", doors=doors).keys("NEW") == {"unlisted"}
@@ -808,7 +816,7 @@ def test_ledger_shrink_only_perturbation_laws(
 def test_missing_door_fix_names_a_location_not_a_cause(door_counts: dict[str, int], data: st.DataObject) -> None:
     gone = data.draw(st.sampled_from(sorted(door_counts)))
     found = {k: c for k, c in door_counts.items() if k != gone}
-    doors = {k: Door(count=c) for k, c in door_counts.items()}
+    doors = {k: Door("the owner", count=c) for k, c in door_counts.items()}
     (missing,) = Allow().check(found, rule="r", fix="fix", doors=doors).findings
     assert missing.kind == "MISSING_DOOR" and missing.key == gone
     assert "vacuous" not in missing.fix
@@ -835,18 +843,28 @@ def _ill_typed(value: Any, kind: type) -> bool:
     found=st.dictionaries(LEDGER_KEYS, st.integers(min_value=0, max_value=4)),
     whys=st.dictionaries(LEDGER_KEYS, st.one_of(st.just("a reason"), st.just(" "), ILL_TYPED)),
     counts=st.dictionaries(LEDGER_KEYS, st.one_of(st.integers(min_value=1, max_value=3), ILL_TYPED)),
+    door_whys=st.dictionaries(LEDGER_KEYS, st.one_of(st.just("an owner"), st.just(" "), ILL_TYPED)),
     door_counts=st.dictionaries(LEDGER_KEYS, st.one_of(st.integers(min_value=1, max_value=3), ILL_TYPED)),
     pin=st.one_of(st.integers(min_value=0, max_value=6), ILL_TYPED),
 )
 def test_a_malformed_declaration_is_a_finding_not_an_exception(
-    found: dict[str, int], whys: dict[str, Any], counts: dict[str, Any], door_counts: dict[str, Any], pin: Any
+    found: dict[str, int],
+    whys: dict[str, Any],
+    counts: dict[str, Any],
+    door_whys: dict[str, Any],
+    door_counts: dict[str, Any],
+    pin: Any,
 ) -> None:
     entries = {k: Exempt(whys.get(k, "a reason"), count=counts.get(k, 1)) for k in {*whys, *counts}}
-    doors = {k: Door(count=c) for k, c in door_counts.items() if k not in entries}
+    doors = {
+        k: Door(door_whys.get(k, "an owner"), count=door_counts.get(k, 1))
+        for k in {*door_whys, *door_counts}
+        if k not in entries
+    }
     report = Allow(pin=pin, entries=entries).check(found, rule="r", fix="fix", doors=doors)
 
     ill = {k for k, e in entries.items() if _ill_typed(e.why, str) or _ill_typed(e.count, int)}
-    ill |= {k for k, d in doors.items() if _ill_typed(d.count, int)}
+    ill |= {k for k, d in doors.items() if _ill_typed(d.why, str) or _ill_typed(d.count, int)}
     ill |= {"pin"} if _ill_typed(pin, int) else set()
     assert ill <= report.keys("DECLARATION")
     assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
@@ -1073,7 +1091,7 @@ def test_sites_holds_calls_against_doors_allow_and_exclude(module: MatcherModule
         call_to("target", "helper"),
         rule="doors",
         fix="use door",
-        doors={"pkg.door::<module>[target]": Door()},
+        doors={"pkg.door::<module>[target]": Door("the one caller")},
         allow=Allow(pin=sum(m_calls.values()), entries={k: Exempt("debt", count=n) for k, n in m_calls.items()}),
     ).check()
     excl = sites(tree, call_to("target", "helper"), rule="excl", fix="", within=["pkg.*"], exclude=["pkg.door"])

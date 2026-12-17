@@ -198,7 +198,7 @@ An import no edge can describe, labelled by the function name. The cases are lis
 
 ## Rules
 
-Each rule returns a `Report` and includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. A malformed declaration is a `DECLARATION` finding, including a wrongly typed `Exempt.why`, `Exempt.count`, `Door.count` or `Allow.pin`. An `Allow.entries` or `doors=` that is not a mapping raises `TypeError`.
+Each rule returns a `Report` and includes the tree's `UNPARSABLE` and `UNRESOLVABLE` findings. A malformed declaration is a `DECLARATION` finding, including a wrongly typed `Exempt.why`, `Exempt.count`, `Door.why`, `Door.count` or `Allow.pin`. An `Allow.entries` or `doors=` that is not a mapping raises `TypeError`.
 
 ### `sites`
 
@@ -263,10 +263,10 @@ Debt: a site that may break the rule exactly `count` times. Frozen. `ref` is a p
 ### `Door`
 
 ```python
-Door(count: int = 1)
+Door(why: str, count: int = 1, ref: str | None = None)
 ```
 
-A permanent owner, found exactly `count` times. Pass it as `doors=`, never inside an `Allow`. It does not count toward the pin.
+A permanent owner, found exactly `count` times, and why it is the owner. Frozen. Pass it as `doors=`, never inside an `Allow`. It does not count toward the pin. `ref` is a pointer for the reader and is never read. A non-`str` `why` or non-`int` `count` (a `bool` included) is a `DECLARATION`, and a blank `why` is `BLANK_WHY`. `MISSING_DOOR` repeats the `why`.
 
 ### `Allow`
 
@@ -292,7 +292,7 @@ Holds any counted population against this allowlist and `doors`. Keys with a cou
 | Declared | Found 0 | Found fewer | Found more | Not declared, found n |
 |---|---|---|---|---|
 | `Exempt(count=c)` | `VANISHED` | `COUNT_DOWN` | `COUNT_UP` | |
-| `Door(count=c)` | `MISSING_DOOR` | `COUNT_DOWN` | `COUNT_UP` | |
+| `Door(why, count=c)` | `MISSING_DOOR` | `COUNT_DOWN` | `COUNT_UP` | |
 | nothing | | | | `NEW` |
 
 It also reports `PIN` when `pin` is not the sum of the counts, `BLANK_WHY`, and `DECLARATION` for an entry that is not an `Exempt`, a door that is not a `Door`, a count below 1, a key declared as both, or a wrongly typed field. An ill-typed `pin` is keyed `pin`, and the fixes then compute their pin edits from the sum of the counts.

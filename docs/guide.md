@@ -118,7 +118,7 @@ SOURCES = {
     "app/db.py": "import sqlite3\ndef connect(path):\n    return sqlite3.connect(path)\n",
     "app/report.py": "import sqlite3\ndef run():\n    return sqlite3.connect('report.db')\n",
 }
-DOORS = {"app.db::connect[connect]": Door()}
+DOORS = {"app.db::connect[connect]": Door("app.db owns the connection settings")}
 
 
 def one_door(tree):
@@ -208,7 +208,7 @@ def thin_search(cli_source):
         tree,
         Matcher(in_cmd_search, descend=True),
         rule="cmd_search goes through the service",
-        doors={"app.cli::cmd_search[anchor]": Door()},
+        doors={"app.cli::cmd_search[anchor]": Door("anchors the rule to cmd_search")},
         fix="call service.search",
     )
 

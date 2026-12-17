@@ -333,15 +333,14 @@ def test_allow_computed_holds_computed_imports_and_unresolved_is_gone() -> None:
     assert "unresolved" not in inspect.signature(layers).parameters
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="a Door takes only a count")
 def test_a_door_says_why_it_is_the_owner_as_an_exempt_says_why_it_is_debt() -> None:
-    door = cast(Any, archpin.Door)
+    untyped_door = cast(Any, archpin.Door)
     why = "the adapter SDK opens other tools' databases and never reaches into storage"
     doors = {
-        "owner": door(why, ref="adapters/README.md"),
-        "blank": door("  "),
-        "moved": door(why, count=2),
-        "typo": door(3),
+        "owner": archpin.Door(why, ref="adapters/README.md"),
+        "blank": archpin.Door("  "),
+        "moved": archpin.Door(why, count=2),
+        "typo": untyped_door(3),
     }
     report = Allow().check({"owner": 1, "blank": 1, "typo": 1}, rule="r", fix="fix", doors=doors)
     assert {(f.kind, f.key, f.where) for f in report.findings} == {
@@ -353,7 +352,9 @@ def test_a_door_says_why_it_is_the_owner_as_an_exempt_says_why_it_is_debt() -> N
     assert by_key["moved"].detail == f"the door is declared 2 ({why}), found 0"
     assert by_key["typo"].detail == "Door.why is int, not str"
     with pytest.raises(TypeError, match="why"):
-        door()
+        untyped_door()
+    (grown,) = Allow().check({"k": 3}, rule="r", fix="fix", doors={"k": archpin.Door(why)}).findings
+    assert grown.fix == "fix; if the owner itself changed, set count 1 -> 3"
 
 
 def test_scope_gives_a_matcher_module_path_qualname_and_source() -> None:
