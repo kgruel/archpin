@@ -61,7 +61,7 @@ assert imports(tree, kinds=ALL, **kw).keys() == {"app.cli -> sqlite3", "app.cli 
 ```
 
 - To forbid an import at load time, pass `kinds=frozenset({"eager"})`.
-- To let only some modules import X, select everything else with `exclude=`.
+- To let only some modules import X, select the package with `within=` and pass those modules as `exclude=`.
 - To allow only a set of imports, use `only=`.
 - To hold computed imports, pass `unresolved=`. Without it, `forbid=` ignores them:
 
@@ -106,7 +106,7 @@ CLI_READS_STORE = Allow(pin=1, entries={"app.cli -> app.store": Exempt("status r
 layers(tree, rule="layers", groups=GROUPS, may_import=MAY, allow=CLI_READS_STORE).check()
 ```
 
-A first run on a real tree needs groups for every module, not only debt. Every ungrouped module is an `UNGROUPED` finding.
+A first run on a real tree needs groups for every module, not only debt. Every ungrouped module is an `UNGROUPED` finding, and every computed import needs an entry in `unresolved=`.
 
 ## Pin a single door
 
@@ -272,3 +272,4 @@ Run one built-in rule on the same tree. `Allow.check` does not report `UNPARSABL
    ```
 
 3. With several rules, assert that each plant fails its own rule and no other. `tests/test_example_painted.py` does this.
+4. Enumerate your rules, and fail on any rule that has no plant.

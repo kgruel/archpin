@@ -18,7 +18,7 @@ Tree(files: Iterable[tuple[str, str, str | bytes]])
 Every Python source of one or more packages, parsed once. Takes `(module, path, source)` triples. Use it to name modules yourself, for example for several same-named `tests/` directories. `load` and `from_sources` build the triples for you.
 
 - A `str` source is parsed as given. A `bytes` source is decoded as Python decodes a file: PEP 263 cookie, else UTF-8.
-- A source that does not decode or parse is kept as a module with no AST. Its text still counts in `lines()`.
+- A source that does not decode or parse is kept as a module with no AST, and every rule reports it as `UNPARSABLE`. Its text still counts in `lines()`. Bytes that do not decode are read as UTF-8 with replacement characters.
 - A module is a package when the last part of its path, split on `/` or `\`, is `__init__.py`.
 
 | Attribute | Type | Meaning |
@@ -33,7 +33,7 @@ Raises `ValueError` when two triples name the same module.
 Tree.load(*packages: Path, repo: Path) -> Tree
 ```
 
-Parses every `*.py` file under each package directory, skipping `__pycache__`. The module name is the directory's name plus the relative parts. Pass `src/app`, not `src`. Paths in findings and `lines()` are POSIX paths relative to `repo`. `str` arguments work.
+Parses every `*.py` file under each package directory, skipping `__pycache__`. No `__init__.py` is required. The module name is the directory's name plus the relative parts. Pass `src/app`, not `src`. Paths in findings and `lines()` are POSIX paths relative to `repo`. `str` arguments work.
 
 Raises:
 
@@ -46,7 +46,7 @@ Raises:
 Tree.from_sources(sources: Mapping[str, str]) -> Tree
 ```
 
-A tree from source text keyed by POSIX path relative to the import root. `"pkg/__init__.py"` is `pkg`, and `"pkg/mod.py"` is `pkg.mod`.
+A tree from source text keyed by POSIX path relative to the import root. `"pkg/__init__.py"` is `pkg`, and `"pkg/mod.py"` is `pkg.mod`. Findings and `lines()` report the keys as paths.
 
 Raises `ValueError` for two keys that name one module, and for a key that is not a relative `.py` path of dot-free, non-empty parts.
 
@@ -56,7 +56,7 @@ Raises `ValueError` for two keys that name one module, and for a key that is not
 Tree.lines(self, *, code: bool = False) -> Mapping[str, int]
 ```
 
-Line count per source path. `code=True` counts lines that hold a token other than a comment. A source that does not tokenize falls back to physical lines. Returns a fresh `dict`.
+Line count per source path. `code=False` counts physical lines. `code=True` counts lines that hold a token other than a comment, so docstrings count. A source that does not tokenize falls back to physical lines. Returns a fresh `dict`.
 
 #### `Tree.edges`
 
@@ -72,7 +72,7 @@ One `Edge` per imported name, plus literal `import_module` and `__import__` call
 Tree.hits(self, match: Matcher | MatchFn, *, within: Iterable[str] = (), exclude: Iterable[str] = ()) -> list[Hit]
 ```
 
-One `Hit` per label that `match` returns in the selected modules, sorted. All modules when `within` is empty. A plain function is wrapped as `Matcher(fn)`. Unparsable modules contribute nothing. Matcher exceptions propagate.
+One `Hit` per label that `match` returns in the selected modules, sorted. All modules when `within` is empty. `if TYPE_CHECKING:` bodies are included. A plain function is wrapped as `Matcher(fn)`. Unparsable modules contribute nothing, and a `within` or `exclude` pattern that matches nothing is not reported here. The rules report both. Matcher exceptions propagate.
 
 ### `Edge`
 
@@ -80,7 +80,7 @@ One `Hit` per label that `match` returns in the selected modules, sorted. All mo
 Edge(module: str, scope: str, target: str, name: str | None, kind: Kind, path: str, line: int)
 ```
 
-One import of `target` by `module`, at `path:line`. Frozen and hashable.
+One import of `target` by `module`, at `path:line`. Frozen and hashable, not orderable.
 
 | Field | Meaning |
 |---|---|
@@ -105,7 +105,7 @@ One match: `label` at `path:line`, inside `scope` of `module`. Frozen, hashable,
 Scope(module: str, path: str, qualname: str, source: str, docstrings: frozenset[int])
 ```
 
-Where a node sits, as a matcher sees it. Compared by identity.
+Where a node sits, as a matcher sees it. Compared by identity. One walk shares one `Scope` object across every node of a qualname.
 
 | Field | Meaning |
 |---|---|
@@ -162,7 +162,7 @@ The static text of a string constant, or an f-string's constant segments joined.
 Matcher(find: MatchFn, descend: bool = False)
 ```
 
-A site predicate. `find(node, scope)` returns a `str` label, an iterable of labels, or `None`. Each label is one hit. After a match the walk stops at the node unless `descend` is true. Frozen. Calling a `Matcher` calls `find`.
+A site predicate. `find(node, scope)` returns a `str` label, an iterable of labels, or `None`. Each label is one hit. A `str` is never iterated. After a match the walk stops at the node unless `descend` is true. An empty iterable is no match, and the walk continues. Frozen. Calling a `Matcher` calls `find`.
 
 ### `call_to`
 
@@ -186,7 +186,7 @@ A string constant or f-string whose `literal_text` matches `regex` under `re.sea
 ref_to(*names: str) -> Matcher
 ```
 
-Any reference to one of `names`: a bare name in any context, an attribute, or an imported name. Labelled by the name. Descends.
+Any reference to one of `names`: a bare name in any context, an attribute, or the last dotted part of an `import` or `from` alias. Labelled by the name. Descends, so the receiver of a matched attribute is still walked.
 
 ### `COMPUTED_IMPORT`
 
@@ -194,7 +194,7 @@ Any reference to one of `names`: a bare name in any context, an attribute, or an
 COMPUTED_IMPORT: Matcher  # descend=True
 ```
 
-An import no edge can describe, labelled by the function name. The cases are listed in [DESIGN.md](../DESIGN.md#diagnostics-and-computed-imports). `imports` and `layers` run it for `unresolved=`.
+An import no edge can describe, labelled by the function name. The cases are listed in [DESIGN.md](../DESIGN.md#diagnostics-and-computed-imports). Matching is by callee name on any receiver. `imports` and `layers` run it for `unresolved=`.
 
 ## Rules
 
@@ -212,7 +212,7 @@ Counts every site `match` labels and holds the counts exactly against `doors` an
 
 - Keys are `module::qualname[label]`, or `module[label]` with `per="module"`. Any other `per` keys per scope.
 - Counts include `if TYPE_CHECKING:` bodies.
-- `Report.examined` is the number of selected modules. `Report.found` is `{key: count}`.
+- `Report.examined` is the number of selected modules. `Report.found` is `{key: count}`. A key's `where` is its first hit's `path:line` in sorted order.
 - `DECLARATION` for a `within` or `exclude` pattern that matches no module, and for a selection that leaves none.
 - `fix` is prepended to the ledger's instruction on `NEW`, an exemption's `COUNT_UP`, and a door's `COUNT_UP` and `COUNT_DOWN`.
 
@@ -228,6 +228,7 @@ Imports by the selected modules that `forbid` names, or that `only` does not.
 
 - `within` is required. An empty iterable selects every module.
 - `stdlib=True` admits any `sys.stdlib_module_names` root under `only`.
+- `from pkg import name` is checked as `pkg.name` when `pkg` is a strict parent of an entry. With `only=["app.api"]`, `from app import Config` is reported as `app.Config`.
 - Keys are `module -> imported`, counted once per pair.
 - `unresolved` holds computed imports. When `None`, they are checked against an empty allowlist if `only` is given, and ignored if only `forbid` is given.
 - `DECLARATION` when neither `forbid` nor `only` is given, plus the selection declarations of `sites`.
@@ -245,7 +246,7 @@ Every module belongs to one group. A group imports only itself and what `may_imp
 - A group absent from `may_import` may import only itself.
 - `DECLARATION` for a tied pattern, or a name in `may_import` that is not a group.
 - `CYCLE` names the loop in `may_import` direction.
-- `UNGROUPED` for each module in no group, and once per edge into an ungrouped module of the tree's own top-level packages.
+- `UNGROUPED` for each module in no group, and once per edge into an ungrouped module of the tree's own top-level packages. Edges that leave those packages, and a module's import of itself, are ignored.
 - Violating edges are keyed `module -> target module`.
 - `Report.examined` is the number of modules in the tree. There is no `within` or `exclude`.
 
@@ -257,7 +258,7 @@ Every module belongs to one group. A group imports only itself and what `may_imp
 Exempt(why: str, count: int = 1, ref: str | None = None)
 ```
 
-Debt: a site that may break the rule exactly `count` times. Frozen. `ref` is a pointer for the reader and is never read. A non-`str` `why` or non-`int` `count` (a `bool` included) is a `DECLARATION`.
+Debt: a site that may break the rule exactly `count` times. Frozen. `ref` is a pointer for the reader and is never read. A non-`str` `why` or non-`int` `count` (a `bool` included) is a `DECLARATION`. An entry whose `count` is not an `int` is left out of the sum, and the `PIN` check waits until every count is an `int`.
 
 ### `Door`
 
@@ -273,7 +274,7 @@ A permanent owner, found exactly `count` times. Pass it as `doors=`, never insid
 Allow(pin: int = 0, entries: Mapping[str, Exempt] = {})
 ```
 
-Exemptions keyed by site key, plus a `pin` equal to the sum of every `Exempt.count`. Frozen. The default tolerates nothing.
+Exemptions keyed by site key, plus a `pin` equal to the sum of every `Exempt.count`. Frozen. `entries` is held as given, not copied. The default tolerates nothing.
 
 #### `Allow.check`
 
@@ -285,7 +286,7 @@ Allow.check(self, found: Mapping[str, int], *, rule: str, fix: str,
 Holds any counted population against this allowlist and `doors`. Keys with a count of 0 are dropped first.
 
 - `where` maps a key to the location its `NEW`, `COUNT_UP` and `COUNT_DOWN` findings report. Otherwise they report `found population`.
-- Raises `TypeError` when `doors` is neither `None` nor a mapping.
+- Raises `TypeError` when `entries` is not a mapping, or `doors` is neither `None` nor a mapping.
 - Never produces `UNPARSABLE` or `UNRESOLVABLE`.
 
 | Declared | Found 0 | Found fewer | Found more | Not declared, found n |
@@ -294,7 +295,7 @@ Holds any counted population against this allowlist and `doors`. Keys with a cou
 | `Door(count=c)` | `MISSING_DOOR` | `COUNT_DOWN` | `COUNT_UP` | |
 | nothing | | | | `NEW` |
 
-It also reports `PIN` when `pin` is not the sum of the counts, `BLANK_WHY`, and `DECLARATION` for an entry that is not an `Exempt`, a door that is not a `Door`, a count below 1, a key declared as both, or a wrongly typed field.
+It also reports `PIN` when `pin` is not the sum of the counts, `BLANK_WHY`, and `DECLARATION` for an entry that is not an `Exempt`, a door that is not a `Door`, a count below 1, a key declared as both, or a wrongly typed field. An ill-typed `pin` is keyed `pin`, and the fixes then compute their pin edits from the sum of the counts.
 
 ### `Finding`
 
@@ -334,7 +335,7 @@ The keys of every finding, or of the findings of one kind. An unknown kind gives
 Report.render(self) -> str
 ```
 
-A header line, `archpin '<rule>': <status> (examined <n>)`, and four lines per finding. Not a contract.
+A header line, `archpin '<rule>': <status> (examined <n>)`, and four lines per finding. Not a contract. Read `findings`, `keys()` and `found` instead of parsing it.
 
 #### `Report.check`
 
@@ -342,4 +343,4 @@ A header line, `archpin '<rule>': <status> (examined <n>)`, and four lines per f
 Report.check(self) -> None
 ```
 
-Raises `AssertionError(self.render())` when there is any finding. Needs nothing from pytest.
+Raises `AssertionError(self.render())` when there is any finding. Sets `__tracebackhide__` for pytest, and needs nothing from pytest.

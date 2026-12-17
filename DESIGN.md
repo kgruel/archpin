@@ -8,7 +8,7 @@ Why `archpin` behaves as it does: invariants, edge cases and limits. For install
 - **`Allow.pin`** must equal the sum of every `Exempt.count` in it. Adding or growing an exemption takes two edits, and the second changes a number a reviewer sees in the diff.
 - **`Door`** is a permanent owner: the one place the rule's subject is meant to live. Doors are passed as `doors=`, never inside an `Allow`, and do not count toward the pin.
 - **Every count is exact.** A site that grows fails. A site that shrinks fails until its count is lowered. An entry whose site is gone fails until the entry is deleted.
-- **Nothing moves on its own.** `archpin` makes location claims ("these 11 sites"), not run-time verdicts. Keep the test that holds the verdict next to the rule.
+- **`archpin` claims locations, not verdicts.** A rule says "these 11 sites", never "this is safe at run time". Keep the test that holds the verdict next to the rule.
 - **Fix text computes its pin target from the declared pin alone.** The pin edits of two findings therefore do not compose. Make the entry edits, then take the pin from the next run's `PIN` finding.
 - **`BLANK_WHY` fires only on an empty or whitespace `why`.** A placeholder such as `"TODO"` passes. A printer that emits placeholders would become an accept flag, so print `Exempt("")`.
 
@@ -23,9 +23,9 @@ The tests in `tests/` check these for every rule.
   - A test derives every statement list in the `ast` grammar and plants an import and a call in each.
 - **A scope is a qualname.** A node belongs to the innermost enclosing def or class (`Cls.meth`, `outer.inner`), or to `<module>`. A def's decorators and defaults belong to that def.
 - **There are four import kinds.**
-  - `eager`: module level and class bodies.
-  - `lazy`: inside a def.
-  - `typing`: the body of `if TYPE_CHECKING:`, defs in it included. Its `else` branch keeps the outer kind. A dynamic import there is `typing` too, because it never runs.
+  - `eager`: module level, and class bodies outside any def.
+  - `lazy`: inside a def, class bodies in it included.
+  - `typing`: the body of `if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:`, defs in it included. Its `else` branch keeps the outer kind. A dynamic import there is `typing` too, because it never runs.
   - `dynamic`: `import_module("a.b")` or `__import__("a.b")` with a literal absolute name. `__import__("a", fromlist=["b"])` with a literal `fromlist` is read as `from a import b`.
 - **Relative imports are resolved.** `from pkg import sub` reaches `pkg.sub` when that is a module in the tree. A relative import past the top of its package is `UNRESOLVABLE`.
 - **Module patterns have two forms.** `a.b` is exactly that module. `a.b.*` is that module and everything below it.
@@ -40,7 +40,6 @@ The tests in `tests/` check these for every rule.
 - **Order does not matter.** Findings, keys and `render()` do not depend on the order of the sources.
 - **Every finding says where the problem is and how to fix it.** A fix names a location, not a cause. `MISSING_DOOR` says "no site matches this door", not "the owner moved".
 - **Keys are scope-granular by default.** Moving a literal to another function is `VANISHED` plus `NEW`. Use `per="module"` if that churn costs more than the exact location is worth.
-- **`archpin` is not thread-safe by promise.** No method mutates a built tree and it holds no lock, but this is untested.
 
 ## Diagnostics and computed imports
 
@@ -71,7 +70,7 @@ The one contract is the key grammar. Consumers write these keys in their allowli
 | `layers()` | `module -> target module` | `app.cli.query -> app.storage.sqlite` |
 | computed imports | `module::qualname[function]` | `app.serve::require[__import__]` |
 
-Changing how a key is derived is a breaking change. The rendered text of a report is not a contract. Whether finding kind names are a contract is open (ROADMAP.md, X2).
+Changing how a key is derived is a breaking change. The rendered text of a report is not a contract. Whether finding kind names are a contract is open ([ROADMAP.md, X2](ROADMAP.md#decisions)).
 
 ## Findings
 
@@ -98,14 +97,17 @@ A report lists findings in this order:
 | Run-time verdicts: transitive loading, "no network under a lock", rebuild determinism | A static rule cannot see them | A subprocess or behaviour test. Pin its located half, such as `kinds=frozenset({"eager"})` |
 | Scanning `.md`, `.toml` or `.sh` files | Python source only | Your own grep, held by `Allow.check` |
 | Alias and binding resolution, call graphs | Name matching over-approximates, loudly | A matcher that checks receivers |
+| Imports that resolve through extra `sys.path` roots, such as `from _common import x` in a flat `scripts/` folder | An absolute import is read as written, so `_common` looks like an external module | Package the code |
+| Thread safety | Untested, so not promised. No method mutates a built tree, and a tree holds no lock | Share a tree across threads at your own risk |
 | Deciding which invariants are real, and writing each `why` | A judgment | The owner |
-| Dataflow, or parity across CLI, REST and MCP surfaces | Not a location claim | One declaration that generates all surfaces |
+| Dataflow between values | Not a location claim | A declared registry plus a property test |
+| Parameter parity across CLI, REST and MCP surfaces | The duplication is the bug | One declaration that generates all surfaces |
 
 ## Not in v0.1
 
 - A semantic-mutant runner.
 - A lock or baseline, an accept flag, or a diff against a git base.
-- Rules that only one repo has, such as a reader of test-suite shape or review lanes (ROADMAP.md, L4).
+- Rules that only one repo has, such as a reader of test-suite shape or review lanes ([ROADMAP.md, L4](ROADMAP.md#deferred-with-the-trigger-that-revives-each)).
 - A frozen-dataclass matcher. `examples/painted/painted_architecture.py` writes its own in about ten lines.
 - A module-cycle rule. It is three lines of `graphlib.TopologicalSorter` over `tree.edges()`.
 - A line-count cap. `Tree.lines(code=True)` lets a consumer write one in three lines.
@@ -120,7 +122,7 @@ Import edges are computed once, when the tree is built, so `imports(forbid=)` is
 | 101 modules, 21,927 code lines | 0.44-0.56 s | 0.21-0.22 s |
 | 40 modules, 11,673 code lines | 0.25-0.71 s | 0.12-0.16 s |
 
-Measured on Python 3.12 in December 2026. Under pytest-xdist every worker imports every test module, so a module-level `TREE` is built once per worker. Rules called inside test functions run once in total. No consumer has set a budget. A one-pass scan is deferred (ROADMAP.md, L1).
+Both rows are consumer trees. The 40-module row was measured on Python 3.12 in December 2026. Under pytest-xdist every worker imports every test module, so a module-level `TREE` is built once per worker. Rules called inside test functions run once in total. Rules called at module level run once per worker. No consumer has set a budget. A one-pass scan is deferred ([ROADMAP.md, L1](ROADMAP.md#deferred-with-the-trigger-that-revives-each)).
 
 ## Python floor
 

@@ -11,7 +11,7 @@ Open items only. [CHANGELOG.md](CHANGELOG.md) records what is done. Two consumer
 Notes on X2:
 
 - siftd keys its review lanes on `VANISHED`, `COUNT_DOWN`, `NEW` and `COUNT_UP`. Renaming `VANISHED` would move paid debt into its blocking lane.
-- To decide it, state in DESIGN.md that kind values are contract, and pin `KINDS` against the Findings table in a test.
+- If kind names become contract, say so in DESIGN.md and pin `KINDS` against the Findings table in a test.
 
 ## Consumer gates (not archpin changes)
 
@@ -34,7 +34,7 @@ Notes on X2:
 
 Notes:
 
-- L1: each `sites()` call walks again, 0.12 to 0.22 s per call (DESIGN.md, Cost). Keys and per-matcher descent stay unchanged.
+- L1: each `sites()` call walks again, 0.12 to 0.22 s per call ([DESIGN.md, Cost](DESIGN.md#cost)). Keys and per-matcher descent stay unchanged.
 - L2: rewrite the built-in rules on the two methods, which removes their reach into private helpers. Keep the hit and module-path helpers private.
 - L3: must report `DECLARATION` when no scope matches, which a matcher combinator cannot. Must not touch the key grammar.
 - L4: env-var policy stays with the consumer.
@@ -44,7 +44,7 @@ Notes:
 
 | ID | Item | Status |
 |---|---|---|
-| R1 | CI runs a different check than `./dev check` | Undecided. CI runs ty and ruff over the whole project and Python 3.12 to 3.14. `./dev check` runs `src/`, `tests/` and `examples/` on 3.12 only. `tests/test_workflows.py` fails when `./dev check` runs a tool CI does not. Simplest fix: CI runs `./dev check`, with the interpreter as a parameter of `run_uv` |
+| R1 | CI runs a different check than `./dev check` | Undecided. CI runs ty and ruff over the whole project and Python 3.12 to 3.14. `./dev check` runs `src/`, `tests/` and `examples/` on 3.12 only. `tests/test_workflows.py` fails when `./dev check` runs a tool CI does not. Neither runs the opt-in parity lane, `./dev parity`. Simplest fix: CI runs `./dev check`, with the interpreter as a parameter of `run_uv` |
 | R2 | Local runs cover only Python 3.12 | CI alone exercises 3.13 and 3.14 |
 | R3 | Unverified publish state (no network) | Check whether tag `v0.1.0` is pushed and whether 0.1.0 is on PyPI |
 | R4 | README links point at `main` on GitHub | Undecided. A PyPI release page shows `main`'s docs, not the release's |
@@ -52,6 +52,6 @@ Notes:
 
 ## Non-goals
 
-- `Report.as_allow()`, or treating `"TODO"` as blank. A printer would become an accept flag (DESIGN.md, Ledger). A consumer printer that emits `Exempt("")` covers the need.
+- `Report.as_allow()`, or treating `"TODO"` as blank. A printer would become an accept flag ([DESIGN.md, The ledger](DESIGN.md#the-ledger)). A consumer printer that emits `Exempt("")` covers the need.
 - Flat-layout loading in `Tree.load`. It bakes a legacy layout into the library. Package the platforms (G2).
-- Everything listed in DESIGN.md, Limits and Not in v0.1.
+- Everything in DESIGN.md under [Limits](DESIGN.md#limits-and-where-the-work-goes-instead) and [Not in v0.1](DESIGN.md#not-in-v01).

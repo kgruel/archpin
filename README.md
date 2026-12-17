@@ -6,7 +6,7 @@ A rule states where something lives: "every site that decodes vectors goes throu
 
 - Permanent owners (`Door`) stay separate from tolerated debt (`Exempt` inside `Allow`).
 - Debt is exact. Growing it takes two visible edits, and paying it down fails until the ledger follows.
-- `Report.check()` raises `AssertionError` with every finding and its fix. No config file, no baseline file, no test-runner lock-in.
+- `Report.check()` raises `AssertionError` with every finding and its fix. It needs no config file, no baseline file and no particular test runner.
 
 ## Install
 
