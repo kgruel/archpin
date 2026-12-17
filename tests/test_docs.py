@@ -459,6 +459,12 @@ def _checkout(root: Path, files: dict[str, str]) -> Path:
     return root
 
 
+@pytest.mark.xfail(strict=True, reason="only the first statement of a body is read as a docstring")
+def test_an_attribute_docstring_is_prose() -> None:
+    source = 'X = 1\n"""From siftd."""\nclass K:\n    y = 2\n    """See DESIGN.md#gone."""\n'
+    assert _python_prose(source) == [(2, "From siftd."), (5, "See DESIGN.md#gone.")]
+
+
 def test_the_name_pattern_matches_each_spelling_and_no_longer_word() -> None:
     other = next(name for name in ("stream-archiver", "rex-desk") if name != PROJECT["name"])
     for spelling in (other, other.replace("-", "_"), other.replace("-", " "), other.replace("-", "").upper()):
