@@ -119,9 +119,10 @@ def test_no_markdown_file_names_a_local_path() -> None:
     Allow().check(found, rule="docs name no local path", fix="cite a repo-relative path, or describe it").check()
 
 
-# Other projects and sibling libraries. The docs describe archpin alone; composition is explained elsewhere.
+# Other projects and sibling libraries. The docs describe archpin alone. Composition is explained elsewhere.
 OTHER_PROJECTS = re.compile(
-    r"siftd|stream[-_ ]?archiver|strange[-_ ]?loops|faceplate|ftsvec|harnesslog|platmap|rawcask|derived[-_ ]?cache|jarlift",
+    r"siftd|stream[-_ ]?archiver|strange[-_ ]?loops|painted|faceplate|ftsvec|harnesslog|platmap|rawcask"
+    r"|derived[-_ ]?cache|jarlift",
     re.I,
 )
 # Keyed `file:line`. Shrink-only: a stale entry fails.

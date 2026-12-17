@@ -271,5 +271,5 @@ Run one built-in rule on the same tree. `Allow.check` does not report `UNPARSABL
    assert added_keys(rule_cli_is_thin, SKELETON, {"app/cli.py": "import app.storage\n"}) == {"app.cli -> app.storage"}
    ```
 
-3. With several rules, assert that each plant fails its own rule and no other. `tests/test_example_painted.py` does this.
+3. With several rules, assert that each plant fails its own rule and no other. This repository's test of the example suite in `examples/` does this.
 4. Enumerate your rules, and fail on any rule that has no plant.

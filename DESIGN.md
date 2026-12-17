@@ -108,7 +108,7 @@ A report lists findings in this order:
 - A semantic-mutant runner.
 - A lock or baseline, an accept flag, or a diff against a git base.
 - Rules that only one repo has, such as a reader of test-suite shape or review lanes ([ROADMAP.md, L4](ROADMAP.md#deferred-with-the-trigger-that-revives-each)).
-- A frozen-dataclass matcher. `examples/painted/painted_architecture.py` writes its own in about ten lines.
+- A frozen-dataclass matcher. The example suite in `examples/` writes its own in about ten lines.
 - A module-cycle rule. It is three lines of `graphlib.TopologicalSorter` over `tree.edges()`.
 - A line-count cap. `Tree.lines(code=True)` lets a consumer write one in three lines.
 - Runtime `__all__` resolution, a CLI, DOT output, a pytest plugin, and TOML configuration.
@@ -133,7 +133,7 @@ Both rows are consumer trees. The 40-module row was measured on Python 3.12 in D
 
 ## Examples and development
 
-`examples/painted/painted_architecture.py` is a complete architecture test suite on `archpin`. `tests/test_example_painted.py` runs every rule on a miniature layout and checks that each planted violation fails only its owning rule.
+`examples/` holds a complete architecture test suite on `archpin`. `./dev test` runs each of its rules on a miniature layout and checks that each planted violation fails only its owning rule.
 
 ```bash
 ./dev setup     # uv sync on Python 3.12

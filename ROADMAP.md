@@ -13,14 +13,6 @@ Notes on X2:
 - A caller can key review lanes on `VANISHED`, `COUNT_DOWN`, `NEW` and `COUNT_UP`. Renaming `VANISHED` would move paid debt into a blocking lane.
 - If kind names become contract, say so in DESIGN.md and pin `KINDS` against the Findings table in a test.
 
-## Consumer gates (not archpin changes)
-
-| ID | Gate | Unblocks |
-|---|---|---|
-| G1 | `requires-python >= 3.12` in every pyproject of a multi-project repository | Installing archpin there |
-| G2 | A multi-platform application packages platforms as `<app>_<platform>` | `Tree.load` over platform code. Until then use `Tree(files)` |
-| G3 | A project depends on a published archpin, not an editable local path | CI without the checkout |
-
 ## Deferred, with the trigger that revives each
 
 | ID | Item | Revive when |
@@ -30,7 +22,7 @@ Notes on X2:
 | L3 | Function-scoped selection | A second consumer needs it. Today a qualname check plus a `Door` anchor does it |
 | L4 | Review lanes on `Report` (`VANISHED` and `COUNT_DOWN` pending, the rest blocking) | A second consumer adopts an owner-edit gate |
 | L5 | Teeth helper for planted-violation tests | Two consumers' copies diverge |
-| L6 | Port hand-rolled invariant tests from related libraries | Before L2 or L3 is designed. A port is the second consumer they wait for |
+| L6 | Port another hand-written invariant suite onto archpin | Before L2 or L3 is designed. A port is the second consumer they wait for |
 
 Notes:
 
@@ -48,10 +40,9 @@ Notes:
 | R2 | Local runs cover only Python 3.12 | CI alone exercises 3.13 and 3.14 |
 | R3 | Unverified publish state (no network) | Check whether tag `v0.1.0` is pushed and whether 0.1.0 is on PyPI |
 | R4 | README links point at `main` on GitHub | Undecided. A PyPI release page shows `main`'s docs, not the release's |
-| R5 | Shared CHANGELOG heading convention across related libraries | Undecided |
 
 ## Non-goals
 
 - `Report.as_allow()`, or treating `"TODO"` as blank. A printer would become an accept flag ([DESIGN.md, The ledger](DESIGN.md#the-ledger)). A consumer printer that emits `Exempt("")` covers the need.
-- Flat-layout loading in `Tree.load`. It bakes a legacy layout into the library. Package the platforms (G2).
+- Flat-layout loading in `Tree.load`. It bakes a legacy layout into the library. Package the code, or name the modules with `Tree(files)`.
 - Everything in DESIGN.md under [Limits](DESIGN.md#limits-and-where-the-work-goes-instead) and [Not in v0.1](DESIGN.md#not-in-v01).
