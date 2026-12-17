@@ -512,6 +512,12 @@ def test_the_line_citation_pattern() -> None:
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="a ../ or ./ prefix hides the path from the file list")
+def test_a_relative_line_citation_is_still_a_line_citation() -> None:
+    text = "See `../DESIGN.md:42`, ./src/x.py:3-4 and ../../x.py#L9."
+    assert _line_citations(text, {"DESIGN.md", "src/x.py", "x.py"}) == ["../DESIGN.md:42", "./src/x.py:3-4", ".py#L9"]
+
+
 def test_markdown_cites_symbols_not_line_numbers() -> None:
     names = _tree_files(ROOT)
     files = _path_suffixes(names)
