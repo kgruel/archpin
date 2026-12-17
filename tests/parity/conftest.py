@@ -13,10 +13,8 @@ import pytest
 
 from archpin import Tree
 
-SIFTD_SRC = os.environ.get("SIFTD_SRC")
-# FROZEN is part of the lane's contract shared with the other libraries; this lane reads only
-# source files, so it checks that the path exists and reads nothing from it.
-FROZEN = os.environ.get("FROZEN")
+LANE_ENV = ("SIFTD_SRC", "FROZEN")
+SIFTD_SRC, FROZEN = (os.environ.get(name) for name in LANE_ENV)
 SIFTD_COMMIT = "692be278d2240034626509da1e3c05805ce55f8c"
 HERE = Path(__file__).parent
 
