@@ -7,11 +7,14 @@
 - `docs/guide.md`: adopting `archpin`, with runnable samples.
 - `docs/api.md`: reference for every public name.
 - `ROADMAP.md`.
-- `tests/test_docs.py`: runs every `python runnable` fence in README.md and docs/guide.md, holds `docs/api.md` to `__all__`, holds unmarked Python fences to a shrink-only allowlist, and fails when a Markdown file names an absolute home or scratchpad path.
+- `tests/test_docs.py`: runs the `python runnable` fences of README.md and docs/guide.md in order, and caps `python not-runnable: <reason>` fences at `NOT_RUNNABLE_CEILING`. It holds `docs/api.md` to `__all__` and to each public method and property. It fails when Markdown names a home or scratchpad path or cites code by line number, when a cited DESIGN.md heading does not exist, when a CHANGELOG.md heading is malformed or dated unlike its tag, and when a README.md link to a repository file is not pinned to `v<project.version>`.
+- `tests/test_docs_archpin.py`: fails when `archpin` gains a public submodule.
 
 ### Changed
 
-- `publish.yml` fails before building unless the ref is the tag `refs/tags/v` plus `project.version`, so a tag pushed without a version bump, or a manual dispatch from a branch (even one named like the tag), no longer ends green with nothing uploaded. `tests/test_workflows.py` runs the guard step against drawn tag and branch names, and holds it before the build and publish steps, unconditional.
+- `publish.yml` fails unless the ref is the tag `refs/tags/v` plus `project.version`, so a tag pushed without a version bump, or a manual dispatch from a branch (even one named like the tag), no longer ends green with nothing uploaded. The guard is its own job, and both CI and the publish job need it, so a wrong ref tests, builds and uploads nothing. `tests/test_workflows.py` runs the guard's script against drawn tag and branch names.
+- CI runs `./dev check`, and nothing else that checks the code, under each Python in the matrix. `run_uv` reads `UV_PYTHON`, which CI sets per cell, and runs 3.12 when it is unset.
+- README.md links to other files in the repository pin the tag `v<project.version>`, so the PyPI page links the docs of the installed version.
 - `Tree(files)` is a supported entry point: docs/api.md describes it, its docstring no longer steers callers away, and a property holds it equal to `Tree.from_sources` over the same triples. The duplicate-module error names the remedy: load separate trees, or name the modules with `Tree(files)`.
 
 ### Fixed
@@ -19,7 +22,6 @@
 - docs/api.md and docs/guide.md no longer say `kinds` selects which computed imports `layers()` holds: every computed import is held, and `kinds` only admits those under `if TYPE_CHECKING:` (as DESIGN.md says). `tests/test_edges.py` pins it for `layers()` and `imports()`.
 - A `bytes` source whose coding cookie names a non-text codec (`# coding: hex`, `base64`, `rot_13`, `zlib`) is an `UNPARSABLE` finding instead of a `LookupError` out of `Tree()`.
 - `Tree(files)` reads a path that separates with `\` as `/`-separated when it decides whether a module is a package, so `str(path)` on Windows no longer resolves `from . import x` in an `__init__.py` against the parent package.
-- CI runs `ruff format --check`, as `./dev check` does. `tests/test_workflows.py` fails when `./dev check` runs a tool that CI does not.
 - `MISSING_DOOR` fix text makes a location claim: no site matches the door, so point the Door at the owner's new key if it moved, or create the owner if it does not exist. It no longer calls the rule vacuous or assumes a move.
 - `NEW` fix text names `count=n` when a new site is found n > 1 times, so following it literally gives a clean ledger instead of `COUNT_UP` and `PIN`.
 - `Report.render()` heads the report `archpin '<rule>': ...` instead of the pre-rename `ratchet '<rule>': ...`. Rendered text is not a contract.
