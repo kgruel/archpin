@@ -161,7 +161,7 @@ def _python_fences(text: str) -> list[tuple[int, str, str]]:
     language), and its code."""
     found = []
     for line, info, code in _fences(text):
-        language, _, mark = info.partition(" ")
+        language, _, mark = info.replace("\t", " ").partition(" ")
         if language.lower() in _PYTHON:
             found.append((line, mark.strip(), code))
     return found
@@ -203,7 +203,6 @@ def test_the_fence_reader_finds_indented_tilde_and_long_fences() -> None:
     assert _outside_fences(text).splitlines()[3] == ""
 
 
-@pytest.mark.xfail(strict=True, reason="the language is split from the mark on a space only")
 def test_a_tab_ends_the_language_as_a_space_does() -> None:
     assert _python_fences("```python\tunmarked\n1 / 0\n```\n") == [(2, "unmarked", "1 / 0\n")]
 
