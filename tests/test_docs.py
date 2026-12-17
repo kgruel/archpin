@@ -137,7 +137,8 @@ _NOT_RUNNABLE = re.compile(r"not-runnable:[ \t]*\S")
 
 def _fences(text: str) -> list[tuple[int, str, str]]:
     """Each fenced code block of Markdown ``text``: the line its code starts on, its info string, and
-    its code with the fence's indent removed. A fence inside a list item may be indented."""
+    its code with the fence's indent removed. A fence inside a list item may be indented. Each line of
+    code ends in a newline, so an empty fence's code is empty."""
     lines = text.splitlines()
     found: list[tuple[int, str, str]] = []
     i = 0
@@ -150,7 +151,7 @@ def _fences(text: str) -> list[tuple[int, str, str]]:
         close = re.compile(rf"^ *{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$")
         end = next((j for j in range(i + 1, len(lines)) if close.match(lines[j])), len(lines))
         body = [line[min(indent, len(line) - len(line.lstrip(" "))) :] for line in lines[i + 1 : end]]
-        found.append((i + 2, opened["info"].strip(), "\n".join(body) + "\n"))
+        found.append((i + 2, opened["info"].strip(), "".join(f"{line}\n" for line in body)))
         i = end + 1
     return found
 
@@ -202,7 +203,6 @@ def test_the_fence_reader_finds_indented_tilde_and_long_fences() -> None:
     assert _outside_fences(text).splitlines()[3] == ""
 
 
-@pytest.mark.xfail(strict=True, reason="an empty fence's code reads as one line, so the line after it is blanked too")
 def test_blanking_a_fence_spares_the_line_after_it() -> None:
     assert _outside_fences("```\n```\nafter\n").splitlines() == ["", "", "after"]
     assert _outside_fences("```\n\n```\nafter\n").splitlines() == ["", "", "", "after"]
