@@ -202,6 +202,12 @@ def test_the_fence_reader_finds_indented_tilde_and_long_fences() -> None:
     assert _outside_fences(text).splitlines()[3] == ""
 
 
+@pytest.mark.xfail(strict=True, reason="an empty fence's code reads as one line, so the line after it is blanked too")
+def test_blanking_a_fence_spares_the_line_after_it() -> None:
+    assert _outside_fences("```\n```\nafter\n").splitlines() == ["", "", "after"]
+    assert _outside_fences("```\n\n```\nafter\n").splitlines() == ["", "", "", "after"]
+
+
 @pytest.mark.parametrize("doc", SAMPLED)
 def test_every_python_fence_is_marked(doc: str) -> None:
     fences = _python_fences(_read(ROOT, doc))
