@@ -203,6 +203,11 @@ def test_the_fence_reader_finds_indented_tilde_and_long_fences() -> None:
     assert _outside_fences(text).splitlines()[3] == ""
 
 
+@pytest.mark.xfail(strict=True, reason="the language is split from the mark on a space only")
+def test_a_tab_ends_the_language_as_a_space_does() -> None:
+    assert _python_fences("```python\tunmarked\n1 / 0\n```\n") == [(2, "unmarked", "1 / 0\n")]
+
+
 def test_blanking_a_fence_spares_the_line_after_it() -> None:
     assert _outside_fences("```\n```\nafter\n").splitlines() == ["", "", "after"]
     assert _outside_fences("```\n\n```\nafter\n").splitlines() == ["", "", "", "after"]
