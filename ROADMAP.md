@@ -38,7 +38,6 @@ Notes:
 |---|---|---|
 | R2 | Local runs cover only Python 3.12 | CI alone exercises 3.13 and 3.14 |
 | R3 | Unverified publish state (no network) | Check whether tag `v0.1.0` is pushed and whether 0.1.0 is on PyPI |
-| R4 | README links point at `main` on GitHub | Undecided. A PyPI release page shows `main`'s docs, not the release's |
 
 ## Non-goals
 

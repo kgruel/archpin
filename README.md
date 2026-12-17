@@ -43,9 +43,9 @@ def test_cli_does_not_import_storage():
 
 ## Documentation
 
-- [docs/guide.md](https://github.com/kgruel/archpin/blob/main/docs/guide.md): how to pin imports, layers, doors and debt, and how to test your rules.
-- [docs/api.md](https://github.com/kgruel/archpin/blob/main/docs/api.md): every public name.
-- [DESIGN.md](https://github.com/kgruel/archpin/blob/main/DESIGN.md): semantics, key grammar, findings, limits.
-- [ROADMAP.md](https://github.com/kgruel/archpin/blob/main/ROADMAP.md): open items.
+- [docs/guide.md](https://github.com/kgruel/archpin/blob/v0.1.0/docs/guide.md): how to pin imports, layers, doors and debt, and how to test your rules.
+- [docs/api.md](https://github.com/kgruel/archpin/blob/v0.1.0/docs/api.md): every public name.
+- [DESIGN.md](https://github.com/kgruel/archpin/blob/v0.1.0/DESIGN.md): semantics, key grammar, findings, limits.
+- [ROADMAP.md](https://github.com/kgruel/archpin/blob/v0.1.0/ROADMAP.md): open items.
 
-MIT license. See [LICENSE](https://github.com/kgruel/archpin/blob/main/LICENSE).
+MIT license. See [LICENSE](https://github.com/kgruel/archpin/blob/v0.1.0/LICENSE).
