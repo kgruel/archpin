@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import ast
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -55,6 +54,25 @@ def test_a_siftd_source_outside_git_still_sets_up(tmp_path: Path) -> None:
     assert run.returncode == 0, run.stdout
 
 
-def test_parity_sh_requires_exactly_the_lane_env() -> None:
-    script = (REPO / "scripts" / "parity.sh").read_text(encoding="utf-8")
-    assert sorted(re.findall(r'\[ -z "\$\{(\w+):-\}" \]', script)) == sorted(LANE_ENV)
+def _parity_sh(tmp_path: Path, lane: dict[str, str]) -> tuple[int, bool]:
+    """Run scripts/parity.sh with ``lane`` as the only lane variables set and a stub uv: its exit code,
+    and whether it reached uv."""
+    stub = tmp_path / "bin" / "uv"
+    stub.parent.mkdir(exist_ok=True)
+    ran = tmp_path / "ran"
+    ran.unlink(missing_ok=True)
+    stub.write_text(f"#!/usr/bin/env bash\ntouch {ran}\n", encoding="utf-8")
+    stub.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in LANE_ENV}
+    env["PATH"] = f"{stub.parent}{os.pathsep}{env['PATH']}"
+    done = subprocess.run(["bash", str(REPO / "scripts" / "parity.sh")], env={**env, **lane}, capture_output=True)
+    return done.returncode, ran.exists()
+
+
+def test_parity_sh_runs_the_lane_only_with_every_lane_variable_set(tmp_path: Path) -> None:
+    every = {name: str(tmp_path) for name in LANE_ENV}
+    assert _parity_sh(tmp_path, every) == (0, True)
+    for name in LANE_ENV:
+        for lane in ({k: v for k, v in every.items() if k != name}, {**every, name: ""}):
+            code, ran = _parity_sh(tmp_path, lane)
+            assert code != 0 and not ran, f"parity.sh ran the lane with {name}={lane.get(name)!r}"
