@@ -333,6 +333,31 @@ def test_allow_computed_holds_computed_imports_and_unresolved_is_gone() -> None:
     assert "unresolved" not in inspect.signature(layers).parameters
 
 
+def test_each_keyword_a_finding_names_is_a_parameter_of_its_rule() -> None:
+    """A finding's fix tells the caller which argument to change. A keyword the rule does not take
+    sends them to a TypeError."""
+    tree = Tree.from_sources(
+        {"app/__init__.py": "", "app/cli.py": "import importlib\ndef run(n):\n    importlib.import_module(n)\n"}
+    )
+    reports = [
+        (imports, imports(tree, rule="r", within=["app.*"], only=["app"], fix="f")),
+        (imports, imports(tree, rule="r", within=["app.*"], fix="f")),
+        (imports, imports(tree, rule="r", within=["app.*"], exclude=["app.*"], forbid=["x"], fix="f")),
+        (layers, layers(tree, rule="r", groups={"app": ["app.*"]}, may_import={"app": ["ghost"]})),
+    ]
+    for rule, report in reports:
+        named: list[tuple[str, str]] = []
+        for finding in report.findings:
+            text = f"{finding.detail} {finding.fix}"
+            for call, args in re.findall(r"\b(\w+)\(([^)]*)\)", text):  # Exempt(why=...) names Exempt's keyword
+                named += [(call, keyword) for keyword in re.findall(r"\b(\w+)=", args)]
+            outside = re.sub(r"\b\w+\([^)]*\)", "", text)
+            named += [(rule.__name__, keyword) for keyword in re.findall(r"\b(\w+)=", outside)]
+        assert any(owner == rule.__name__ for owner, _ in named), f"no keyword of {rule.__name__}() is named"
+        unknown = [(o, k) for o, k in named if k not in inspect.signature(getattr(archpin, o)).parameters]
+        assert unknown == [], f"keywords their callable does not take, from {rule.__name__}()"
+
+
 def test_a_door_says_why_it_is_the_owner_as_an_exempt_says_why_it_is_debt() -> None:
     untyped_door = cast(Any, archpin.Door)
     why = "the adapter SDK opens other tools' databases and never reaches into storage"
