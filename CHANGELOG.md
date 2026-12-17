@@ -51,4 +51,4 @@
 - Two kinds of finding no allowlist can hold, reported on every rule:
   - `UNPARSABLE`: a source that does not parse;
   - `UNRESOLVABLE`: a relative import past the top of its package.
-- An example port of painted's architecture tests, and an opt-in parity lane against siftd's `tests/architecture`.
+- An example port of painted's architecture tests, and an opt-in parity lane against a hand-written architecture suite.

@@ -1,6 +1,6 @@
 # archpin roadmap
 
-Open items only. [CHANGELOG.md](CHANGELOG.md) records what is done. Two consumers shape the plan: siftd, which uses archpin as a dev dependency, and a multi-platform application of ten pyprojects that has mapped its rules onto archpin but has not adopted it.
+Open items only. [CHANGELOG.md](CHANGELOG.md) records what is done.
 
 ## Decisions
 
@@ -10,16 +10,16 @@ Open items only. [CHANGELOG.md](CHANGELOG.md) records what is done. Two consumer
 
 Notes on X2:
 
-- siftd keys its review lanes on `VANISHED`, `COUNT_DOWN`, `NEW` and `COUNT_UP`. Renaming `VANISHED` would move paid debt into its blocking lane.
+- A caller can key review lanes on `VANISHED`, `COUNT_DOWN`, `NEW` and `COUNT_UP`. Renaming `VANISHED` would move paid debt into a blocking lane.
 - If kind names become contract, say so in DESIGN.md and pin `KINDS` against the Findings table in a test.
 
 ## Consumer gates (not archpin changes)
 
 | ID | Gate | Unblocks |
 |---|---|---|
-| G1 | `requires-python >= 3.12` in all ten pyprojects of the second application | Installing archpin there |
-| G2 | The second application packages platforms as `<app>_<platform>` | `Tree.load` over platform code. Until then use `Tree(files)` |
-| G3 | siftd depends on a published archpin, not an editable local path | CI without the checkout |
+| G1 | `requires-python >= 3.12` in every pyproject of a multi-project repository | Installing archpin there |
+| G2 | A multi-platform application packages platforms as `<app>_<platform>` | `Tree.load` over platform code. Until then use `Tree(files)` |
+| G3 | A project depends on a published archpin, not an editable local path | CI without the checkout |
 
 ## Deferred, with the trigger that revives each
 
