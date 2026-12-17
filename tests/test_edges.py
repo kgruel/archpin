@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import ast
 import inspect
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -364,3 +367,26 @@ def test_an_allowlist_that_is_not_a_mapping_is_named_in_the_type_error(entries: 
         layers(tree, rule="r", groups=groups, may_import=may_import, allow=bad)
     with pytest.raises(TypeError, match=f"^unresolved allowlist entries is {kind},"):
         layers(tree, rule="r", groups=groups, may_import=may_import, unresolved=bad)
+
+
+CYCLE_REPORT = """
+from archpin import Tree, layers
+groups = {g: [f"app.{g}"] for g in ("a", "y", "y2", "z", "z2")}
+tree = Tree.from_sources({f"app/{g}.py": "" for g in groups})
+may_import = {"a": ["z", "y"], "y": ["y2"], "y2": ["y"], "z": ["z2"], "z2": ["z"]}
+print(sorted(layers(tree, rule="r", groups=groups, may_import=may_import).keys("CYCLE")))
+"""
+
+
+def test_a_layers_cycle_report_is_the_same_under_every_hash_seed() -> None:
+    reports = {
+        subprocess.run(
+            [sys.executable, "-c", CYCLE_REPORT],
+            env={**os.environ, "PYTHONHASHSEED": str(seed)},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for seed in range(8)
+    }
+    assert len(reports) == 1, reports
