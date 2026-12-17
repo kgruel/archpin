@@ -18,7 +18,7 @@ uv add --dev archpin    # or: pip install archpin
 
 ## Example
 
-```python
+```python not-runnable: it loads src/app from the checkout that holds this test file
 from pathlib import Path
 
 from archpin import Door, Tree, call_to, imports, sites

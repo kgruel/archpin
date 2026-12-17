@@ -1,6 +1,6 @@
 # archpin API reference
 
-The public surface is `archpin.__all__` (21 names). The submodules `_ledger`, `_match`, `_rules` and `_tree` are private. `tests/test_docs.py` fails when a name in `__all__` has no heading here, when a heading names nothing public, or when a public submodule appears.
+The public surface is `archpin.__all__` (21 names). The submodules `_ledger`, `_match`, `_rules` and `_tree` are private. `tests/test_docs.py` fails when a name in `__all__`, or a public method or property of a public class, has no heading here, or when a heading names nothing public. `tests/test_docs_archpin.py` fails when a public submodule appears.
 
 Semantics, invariants, the key grammar and the finding table are in [DESIGN.md](../DESIGN.md). For tasks, see [guide.md](guide.md).
 
