@@ -1,15 +1,7 @@
-"""Port of siftd tests/architecture/test_imports.py (692be278) onto archpin: the static rules.
-
-Layered groups, the module graph is acyclic, adapters and ingestion never import httpx, and
-sqlite3.connect lives in storage/ and the adapter SDK. (The fetch-registry test runs siftd code
-and stays a plain test in siftd.)
-"""
-
 from graphlib import TopologicalSorter
 
 from archpin import Allow, Door, Exempt, Matcher, Tree, imports, layers, sites
 
-# Architecture groups (layered, lowest -> highest), unchanged from siftd.
 ALLOWED_DEPS: dict[str, list[str]] = {
     "domain": [],
     "utilities": [],
@@ -25,7 +17,7 @@ ALLOWED_DEPS: dict[str, list[str]] = {
     "output": ["domain", "serialization", "utilities", "content"],
     "doctor": ["domain", "storage", "adapters", "embeddings", "output", "utilities"],
     "mcp": ["api", "domain", "serialization", "utilities"],
-    "serve": ["domain", "serialization", "api", "output", "utilities"],  # output: html_routes formats fragments
+    "serve": ["domain", "serialization", "api", "output", "utilities"],
     "api": [
         "domain",
         "storage",
@@ -42,7 +34,6 @@ ALLOWED_DEPS: dict[str, list[str]] = {
     ],
     "cli": ["api", "output", "utilities", "serve", "mcp", "doctor"],
 }
-# Top-level siftd module -> group. Each is a subtree; the package root alone is exactly `siftd`.
 TOP_GROUPS: dict[str, str] = {
     "cli": "cli",
     "mcp": "mcp",
@@ -77,11 +68,11 @@ TOP_GROUPS: dict[str, str] = {
     "dateparse": "utilities",
     "errors": "utilities",
     "safecall": "utilities",
-}  # siftd's table also maps `tool_query`, which no longer exists; a pattern that matches nothing fails here.
+}
 GROUPS = {group: [f"siftd.{top}.*" for top, g in TOP_GROUPS.items() if g == group] for group in ALLOWED_DEPS}
-GROUPS["api"].append("siftd")
+PACKAGE_ROOT_MODULE_ONLY = "siftd"
+GROUPS["api"].append(PACKAGE_ROOT_MODULE_ONLY)
 
-# Imports no edge can describe. None reaches a siftd module the layers would forbid.
 UNRESOLVED = Allow(
     pin=5,
     entries={
@@ -127,8 +118,6 @@ def _sqlite3_connect(node, scope):
 
 
 def test_no_sqlite3_connect_outside_storage(tree: Tree):
-    # adapters/sdk.py's open_external_db reads *other tools'* databases and is the drop-in authoring
-    # surface; routing it through storage would puncture the adapter boundary (adapters/README.md).
     sites(
         tree,
         Matcher(_sqlite3_connect, descend=True),

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # DESC: Create the Python 3.12 environment with the dev dependencies (uv sync)
-# Usage: ./dev setup
 source "$(dirname "$0")/lib/dev.sh"
 
 main() {

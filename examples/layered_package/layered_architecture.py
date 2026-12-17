@@ -1,13 +1,3 @@
-"""Architecture rules for a layered package, written on archpin.
-
-Layer boundaries, two flag-free modules, runtime dependencies, private sibling symbols, dataclass
-freezing, bare raises, a private attribute and a `len()` guardrail, over a package named `textkit`
-with layers core <- views <- cli <- tui. Nothing is imported or modified: the rules read a checkout.
-
-Run it against a checkout:  python examples/layered_package/layered_architecture.py /path/to/checkout
-In a project each rule would be one test:  `@pytest.mark.parametrize("rule", RULES)`.
-"""
-
 import ast
 import re
 import sys
@@ -21,14 +11,12 @@ def load(repo: Path) -> Tree:
     return Tree.load(repo / "src" / "textkit", repo=repo)
 
 
-# --- Layers: core <- views <- cli <- tui; each may use core and the root modules -------------
 FORBID = {
     "core": ["textkit.views", "textkit.cli", "textkit.tui"],
     "views": ["textkit.cli", "textkit.tui"],
     "cli": ["textkit.tui", "textkit.views"],
     "tui": ["textkit.views", "textkit.cli"],
 }
-# Never past two seams: a third means extracting a delivery layer.
 SEAMS = Allow(
     pin=2,
     entries={
@@ -52,7 +40,6 @@ def layer(tree: Tree, name: str) -> Report:
     )
 
 
-# --- Vocabulary and refs modules generate no CLI flags ---------------------------------------
 def flag_free(tree: Tree) -> Report:
     return imports(
         tree,
@@ -64,9 +51,6 @@ def flag_free(tree: Tree) -> Report:
     )
 
 
-# --- Zero runtime dependencies beyond wcwidth ---------------------------------------------------
-# The lazy facades resolve every name from a literal table of textkit modules; the demo loaders
-# load demo files by path. None of them can reach a third-party package.
 LAZY = "lazy facade: resolves names from its own table of textkit modules"
 FACADES = Allow(
     pin=7,
@@ -93,8 +77,14 @@ def runtime_deps(tree: Tree) -> Report:
     )
 
 
-# --- Public modules do not import private symbols from siblings --------------------------------
-SHARED_PRIVATES = {"textkit._color", "textkit.cli.complete"}  # deliberate intra-package sharing
+SHARED_PRIVATES = {"textkit._color", "textkit.cli.complete"}
+
+
+def _base_unless_unresolvable(node: ast.ImportFrom, package: str) -> str | None:
+    try:
+        return resolve_name("." * node.level + (node.module or ""), package)
+    except (ImportError, ValueError):
+        return None
 
 
 def _private_import(node: ast.AST, scope: Scope) -> list[str] | None:
@@ -102,9 +92,7 @@ def _private_import(node: ast.AST, scope: Scope) -> list[str] | None:
     if not isinstance(node, ast.ImportFrom) or (file.startswith("_") and file != "__init__.py"):
         return None
     package = scope.module if file == "__init__.py" else scope.module.rpartition(".")[0]
-    try:
-        base = resolve_name("." * node.level + (node.module or ""), package)
-    except (ImportError, ValueError):  # every rule already reports it as UNRESOLVABLE
+    if (base := _base_unless_unresolvable(node, package)) is None:
         return None
     return [f"{base}:{a.name}" for a in node.names if a.name.startswith("_") and base not in SHARED_PRIVATES] or None
 
@@ -120,7 +108,6 @@ def private_symbols(tree: Tree) -> Report:
     )
 
 
-# --- Every dataclass is frozen unless named mutable --------------------------------------------
 def _mutable_dataclass(node: ast.AST, scope: Scope) -> str | None:
     if not isinstance(node, ast.ClassDef):
         return None
@@ -157,7 +144,6 @@ def frozen_dataclasses(tree: Tree) -> Report:
     )
 
 
-# --- Raise sites name a textkit exception class -----------------------------
 def _bare_raise(node: ast.AST, scope: Scope) -> str | None:
     exc = node.exc if isinstance(node, ast.Raise) else None
     name = getattr(getattr(exc, "func", exc), "id", None)
@@ -175,7 +161,6 @@ def raise_sites(tree: Tree) -> Report:
     )
 
 
-# --- Block._rows is private to core/block.py ---------------------------------------------------
 def block_rows(tree: Tree) -> Report:
     return sites(
         tree,
@@ -186,7 +171,6 @@ def block_rows(tree: Tree) -> Report:
     )
 
 
-# --- len() on text in display-critical modules is a width bug -----------------------------------
 SUSPICIOUS = re.compile(
     r"(\.text\b|\btext\b|\btitle\b|\bcontent\b|\bword\b|\bkeys\b|\bkey\b|\bprefix\b|\bplaceholder\b|\bsummary\b|\bleaf\b|\bch\b)"
 )

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # DESC: Lint + default test suite (the gate)
-# Usage: ./dev check [-v]
 source "$(dirname "$0")/lib/dev.sh"
 
 main() {

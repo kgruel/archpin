@@ -1,15 +1,8 @@
-"""The forbidden-import tests against their port.
-
-Population: every import of a siftd module from cli/ and serve/. siftd's walker sees the absolute
-ones; archpin sees those and the relative ones. The relative imports are the whole difference,
-and that difference is the bug the review confirmed (four walkers keyed on `node.module`).
-"""
-
 import ast
 
 import pytest
 import test_port_forbidden_imports as port
-from conftest import load_tree, originals
+from conftest import Append, load_tree, originals
 from siftd_keys import rel
 
 from archpin import ALL, imports
@@ -76,14 +69,14 @@ RELATIVE = {
 
 
 def _port_findings(copy, rule):
-    within, forbid, fix = port.FORBIDDEN[rule]
-    return imports(load_tree(copy), rule=rule, within=within, forbid=forbid, kinds=ALL, fix=fix).findings
+    spec = port.FORBIDDEN[rule]
+    return imports(load_tree(copy), rule=rule, within=spec.within, forbid=spec.forbid, kinds=ALL, fix=spec.fix).findings
 
 
 @pytest.mark.parametrize("rule", sorted(ORIGINAL))
 def test_an_absolute_plant_fails_both(planted, rule):
     path, line = ABSOLUTE[rule]
-    copy = planted({path: line})
+    copy = planted({path: Append(line)})
     hard = originals(copy, "test_hard_rules")["test_hard_rules"]
     with pytest.raises(CAUGHT):
         getattr(hard.TestServeRouteBoundary(), ORIGINAL[rule])(copy / "src" / "siftd")
@@ -92,9 +85,8 @@ def test_an_absolute_plant_fails_both(planted, rule):
 
 @pytest.mark.parametrize("rule", sorted(ORIGINAL))
 def test_a_relative_plant_fails_the_port_and_passes_the_original(planted, rule):
-    """Approved difference (review fact check 3): siftd's walkers miss relative imports."""
     path, line = RELATIVE[rule]
-    copy = planted({path: line})
+    copy = planted({path: Append(line)})
     hard = originals(copy, "test_hard_rules")["test_hard_rules"]
     getattr(hard.TestServeRouteBoundary(), ORIGINAL[rule])(copy / "src" / "siftd")
     assert _port_findings(copy, rule)

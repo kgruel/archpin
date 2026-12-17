@@ -1,5 +1,3 @@
-"""Non-property edge tests: grammar coverage, malformed input, API surface, and formatting pins."""
-
 from __future__ import annotations
 
 import ast
@@ -27,11 +25,6 @@ from archpin import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-
-
-# ---------------------------------------------------------------------------
-# Purity, zero-dependency, and public API surface pins
-# ---------------------------------------------------------------------------
 
 
 def test_dogfood_the_kit_imports_only_the_standard_library() -> None:
@@ -80,11 +73,6 @@ def test_public_api_surface_and_python_floor() -> None:
     assert ref_to("x").descend is True
     assert COMPUTED_IMPORT.descend is True
     assert literal("x", label="x").descend is False
-
-
-# ---------------------------------------------------------------------------
-# Grammar exhaustiveness ratchet (every ast statement-list field is walked)
-# ---------------------------------------------------------------------------
 
 
 def _statement_list_fields() -> set[tuple[str, str]]:
@@ -153,10 +141,6 @@ def test_an_import_and_a_call_planted_in_each_statement_list_are_found(where: tu
     assert sites(tree, call_to("planted_call"), rule="g", fix="").found == {f"m::{scope}[planted_call]": 1}
 
 
-# ---------------------------------------------------------------------------
-# Malformed input, syntax/encoding/recursion errors, and unresolvable imports
-# ---------------------------------------------------------------------------
-
 BAD_KEYS = [
     "/abs/mod.py",
     "pkg\\mod.py",
@@ -188,7 +172,6 @@ def test_duplicate_module_names_and_non_directory_load_are_refused(tmp_path: Pat
 
 
 def test_a_duplicate_module_name_names_the_remedy(tmp_path: Path) -> None:
-    """Several `tests/` packages collide in `Tree.load`; the error says what to do instead."""
     for root in ("a", "b"):
         (tmp_path / root / "tests").mkdir(parents=True)
         (tmp_path / root / "tests" / "conftest.py").write_text("")
@@ -237,7 +220,6 @@ def test_unparsable_and_unresolvable_inputs_fail_every_rule_and_cannot_be_allowl
         assert report.keys("UNRESOLVABLE") == {"p.up -> ...", "top -> ."}, report.render()
         assert any(f.where == "p/bad.py:1" for f in report.findings)
     assert "p.bad" in tree.modules
-    # Untokenizable source falls back to physical line count under lines(code=True).
     assert Tree.from_sources({"bad.py": 'x = """open\n\n'}).lines(code=True) == {"bad.py": 2}
 
 
@@ -252,11 +234,6 @@ def test_deep_valid_source_is_walked_and_recursion_limit_source_is_unparsable() 
     report = sites(tree, call_to("go"), rule="r", fix="")
     assert report.found == {"chain::<module>[go]": 2000}
     assert report.keys("UNPARSABLE") == {"too_deep.py"}
-
-
-# ---------------------------------------------------------------------------
-# Declaration edges, Scope contract, and human-readable formatting pins
-# ---------------------------------------------------------------------------
 
 
 def test_selection_and_imports_declaration_edges() -> None:
@@ -285,17 +262,14 @@ COMPUTED = (
 
 @pytest.mark.parametrize("kinds", [frozenset(), frozenset({"eager"}), frozenset({"lazy"}), ALL])
 def test_kinds_admits_typing_computed_imports_and_filters_no_other(kinds: frozenset[Kind]) -> None:
-    """`kinds` filters edges, not computed imports: one at module level or in a function is held against `unresolved`
-    whatever `kinds` is; one under `if TYPE_CHECKING:` only when `kinds` has typing (DESIGN.md, computed imports)."""
     tree = Tree.from_sources({"a.py": COMPUTED})
     report = layers(tree, rule="r", groups={"a": ["a"]}, may_import={}, kinds=kinds)
     assert report.keys("NEW") == {"a::<module>[import_module]", "a::f[import_module]"}
-    assert report.found["a::<module>[import_module]"] == (2 if "typing" in kinds else 1)  # the typing site's scope
+    assert report.found["a::<module>[import_module]"] == (2 if "typing" in kinds else 1)
     assert imports(tree, rule="r", within=["a"], only=[], fix="", kinds=kinds).found == report.found
 
 
 def test_dogfood_no_message_uses_the_pre_rename_name() -> None:
-    """The package was renamed from `ratchet` (3f846dc); no string it prints may still say so."""
     tree = Tree.load(REPO / "src" / "archpin", repo=REPO)
     sites(
         tree,
@@ -305,15 +279,15 @@ def test_dogfood_no_message_uses_the_pre_rename_name() -> None:
     ).check()
 
 
-def test_human_readable_formatting_and_scope_source_contract() -> None:
-    # Report.render() header/indent pin and Report.check() raising exact render().
+def test_report_check_raises_its_rendering() -> None:
     rep = Allow().check({"k": 1}, rule="r", fix="do the thing")
     with pytest.raises(AssertionError) as info:
         rep.check()
     assert str(info.value) == rep.render()
     assert rep.render().splitlines()[:2] == ["archpin 'r': 1 finding (examined 1)", "  NEW  k"]
 
-    # layers() violation detail names the source/target groups and allowed list; allow= vs unresolved= PIN locations.
+
+def test_a_layers_finding_names_both_layers_and_each_pin_location() -> None:
     tree = Tree.from_sources(
         {
             "app/cli.py": "import importlib\ndef run(n):\n    from app import db\n    importlib.import_module(n)\n",
@@ -337,7 +311,8 @@ def test_human_readable_formatting_and_scope_source_contract() -> None:
         ("PIN", "unresolved allowlist"),
     ]
 
-    # Scope exposes module, path, qualname, source (for get_source_segment), and is_docstring.
+
+def test_scope_gives_a_matcher_module_path_qualname_and_source() -> None:
     source = '"""doc"""\nclass K:\n    def f(self):\n        "fdoc"\n        return "text"\n'
     seen: list[tuple[str, str, str, bool, str | None]] = []
 

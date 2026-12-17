@@ -1,5 +1,3 @@
-"""Matchers: what a site sweep looks for, and whether it keeps walking after a match."""
-
 from __future__ import annotations
 
 import ast
@@ -7,7 +5,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from ._tree import DYNAMIC_IMPORTERS, FILE_LOADERS, Scope, called_name, dynamic_target, literal_text
+from ._tree import DYNAMIC_IMPORTERS, FILE_LOADERS, Scope, called_name, literal_dynamic_target, literal_text
 
 Labels = str | Iterable[str] | None
 MatchFn = Callable[[ast.AST, Scope], Labels]
@@ -36,7 +34,6 @@ def as_matcher(match: Matcher | MatchFn) -> Matcher:
 
 
 def _renamed(alias: ast.alias) -> str | None:
-    """The imported name when the import renames it (`import f as g`); None for `f` or `f as f`."""
     base = alias.name.rpartition(".")[2]
     return base if alias.asname not in (None, base) else None
 
@@ -106,7 +103,7 @@ def _computed_import(node: ast.AST, scope: Scope) -> str | None:
         if called in FILE_LOADERS:
             return called
         if called in DYNAMIC_IMPORTERS:
-            return called if dynamic_target(node) is None else None
+            return called if literal_dynamic_target(node) is None else None
         return None
     if isinstance(node, ast.alias):
         renamed = _renamed(node)

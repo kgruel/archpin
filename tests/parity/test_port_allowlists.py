@@ -1,18 +1,10 @@
-"""Ports of three shrink-only allowlist rules (siftd 692be278): test_event_order.py,
-test_default_index_resolution.py and test_price_resolution.py's SQL half.
-
-Each holds a population of sites against reasoned exemptions. archpin fails a new site, a site
-that vanished (staleness), a count that moved, and a pin that does not equal the counts' sum, so
-siftd's separate stale-entry and only-shrinks tests dissolve into the one check.
-"""
-
 import ast
 import re
 
+import pytest
+
 from archpin import Allow, Exempt, Scope, Tree, literal, literal_text, sites
 
-# --- One definition of event order (test_event_order.py) ---------------------------------------
-# `ORDER BY [alias.]timestamp`, also as a later key (`ORDER BY a.conversation_id, a.timestamp`).
 ORDERS_BY_TIMESTAMP = re.compile(
     r"ORDER\s+BY\s+(?:[\w.]+(?:\s+(?:ASC|DESC))?\s*,\s*)*(?:\w+\.)?timestamp\b",
     re.IGNORECASE,
@@ -34,6 +26,23 @@ ORDER_ALLOWLIST = Allow(
 )
 
 
+@pytest.mark.parametrize(
+    ("sql", "orders_by_timestamp"),
+    [
+        ("ORDER BY timestamp", True),
+        ("order by e.timestamp DESC", True),
+        ("ORDER BY a.conversation_id, a.timestamp", True),
+        ("ORDER BY seq DESC, timestamp", True),
+        ("ORDER BY timestamp_ms", False),
+        ("ORDER BY created_at", False),
+        ("WHERE timestamp > ?", False),
+        ("GROUP BY timestamp", False),
+    ],
+)
+def test_orders_by_timestamp_examples(sql: str, orders_by_timestamp: bool):
+    assert bool(ORDERS_BY_TIMESTAMP.search(sql)) is orders_by_timestamp
+
+
 def test_no_sql_orders_events_by_timestamp_outside_the_allowlist(tree: Tree):
     sites(
         tree,
@@ -45,7 +54,6 @@ def test_no_sql_orders_events_by_timestamp_outside_the_allowlist(tree: Tree):
     ).check()
 
 
-# --- The configured embeddings index is reached through the pairing resolver ---------------------
 NAME = "embeddings_db_path"
 LITERALS = ("embeddings.db", "embed.db_path")
 
@@ -90,7 +98,6 @@ def test_every_site_naming_the_configured_index_is_declared(tree: Tree):
     ).check()
 
 
-# --- Which price a response gets is decided in one place (test_price_resolution.py) -------------
 PRICING_READ = re.compile(r"\b(?:FROM|JOIN)\s+pricing\b", re.IGNORECASE)
 HOME = "siftd.storage.sql_helpers"
 PRICING_READS = Allow(

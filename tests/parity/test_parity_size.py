@@ -1,12 +1,6 @@
-"""The size ceiling's population is siftd's own enumeration of its sources.
-
-siftd has no file-size test to compare verdicts with, so "caught by both" cannot apply: the
-original side here is `support.source_files()`, the one place siftd's architecture tests enumerate the tree.
-"""
-
 import pytest
 import test_port_size as port
-from conftest import load_tree, originals
+from conftest import Append, load_tree, originals
 
 
 def test_the_files_and_their_line_counts_are_siftds(siftd_root, tree):
@@ -21,8 +15,8 @@ def test_code_lines_are_at_most_physical_lines_in_every_file(tree):
 
 
 def test_comments_and_blank_lines_are_free_and_code_is_not(planted):
-    port.test_source_size_only_moves_down(load_tree(planted({"src/siftd/api/stats.py": "\n# note\n" * 10})))
-    grown = planted({"src/siftd/api/stats.py": "x = 1\n" * 10})
+    port.test_source_size_only_moves_down(load_tree(planted({"src/siftd/api/stats.py": Append("\n# note\n" * 10)})))
+    grown = planted({"src/siftd/api/stats.py": Append("x = 1\n" * 10)})
     with pytest.raises(AssertionError, match="past its ceiling"):
         port.test_source_size_only_moves_down(load_tree(grown))
     shrunk = planted({})

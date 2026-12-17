@@ -1,5 +1,3 @@
-"""Hypothesis property tests and differential oracles for archpin."""
-
 from __future__ import annotations
 
 import ast
@@ -9,7 +7,7 @@ import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 from hypothesis import given, settings
@@ -35,14 +33,9 @@ from archpin import (
     ref_to,
     sites,
 )
-from archpin._ledger import KINDS
+from archpin._ledger import KINDS_BY_PRIORITY
 
 FAST = settings(max_examples=50, deadline=None)
-
-
-# ---------------------------------------------------------------------------
-# Synthetic Python package generator & pure-Python reference graph oracles
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -80,22 +73,32 @@ class SynthPackage:
     computed: tuple[ExpectedComputed, ...]
 
 
-# (header_lines, indent, scope_qualname, import_kind)
-CTX_SPECS: tuple[tuple[tuple[str, ...], str, str, Kind], ...] = (
-    ((), "", "<module>", "eager"),
-    (("class C:",), "    ", "C", "eager"),
-    (("def fn():",), "    ", "fn", "lazy"),
-    (("async def afn():",), "    ", "afn", "lazy"),
-    (("class C:", "    def m(self):"), "        ", "C.m", "lazy"),
-    (("def outer():", "    def inner():"), "        ", "outer.inner", "lazy"),
-    (("if TYPE_CHECKING:",), "    ", "<module>", "typing"),
-    (("if typing.TYPE_CHECKING:",), "    ", "<module>", "typing"),
-    (("if TYPE_CHECKING:", "    pass", "else:"), "    ", "<module>", "eager"),
-    (("def fn():", "    if TYPE_CHECKING:"), "        ", "fn", "typing"),
-    (("def fn():", "    if TYPE_CHECKING:", "        pass", "    else:"), "        ", "fn", "lazy"),
-    (("if TYPE_CHECKING:", "    def tfn():"), "        ", "tfn", "typing"),
-    (("try:", "    pass", "finally:"), "    ", "<module>", "eager"),
-    (("match x:", "    case 1:"), "        ", "<module>", "eager"),
+class Ctx(NamedTuple):
+    headers: tuple[str, ...]
+    indent: str
+    scope: str
+    kind: Kind
+
+
+MODULE_EAGER = Ctx((), "", "<module>", "eager")
+MODULE_TYPING = Ctx(("if TYPE_CHECKING:",), "    ", "<module>", "typing")
+MODULE_LEVEL_CTXS = (MODULE_EAGER, MODULE_TYPING)
+
+CTX_SPECS: tuple[Ctx, ...] = (
+    MODULE_EAGER,
+    Ctx(("class C:",), "    ", "C", "eager"),
+    Ctx(("def fn():",), "    ", "fn", "lazy"),
+    Ctx(("async def afn():",), "    ", "afn", "lazy"),
+    Ctx(("class C:", "    def m(self):"), "        ", "C.m", "lazy"),
+    Ctx(("def outer():", "    def inner():"), "        ", "outer.inner", "lazy"),
+    MODULE_TYPING,
+    Ctx(("if typing.TYPE_CHECKING:",), "    ", "<module>", "typing"),
+    Ctx(("if TYPE_CHECKING:", "    pass", "else:"), "    ", "<module>", "eager"),
+    Ctx(("def fn():", "    if TYPE_CHECKING:"), "        ", "fn", "typing"),
+    Ctx(("def fn():", "    if TYPE_CHECKING:", "        pass", "    else:"), "        ", "fn", "lazy"),
+    Ctx(("if TYPE_CHECKING:", "    def tfn():"), "        ", "tfn", "typing"),
+    Ctx(("try:", "    pass", "finally:"), "    ", "<module>", "eager"),
+    Ctx(("match x:", "    case 1:"), "        ", "<module>", "eager"),
 )
 
 EXTERNAL_MODS = ("json", "urllib", "urllib.parse", "urllib.request", "httpx", "ext", "ext.sub", "ext.bad", "app.ghost")
@@ -124,7 +127,6 @@ def _mod_spec(path: str) -> ModSpec:
 
 
 def _ref_resolve_relative(package: str, level: int, tail: str) -> str:
-    """Pure-Python relative-import resolution (independent of importlib)."""
     parts = package.split(".")
     base = parts[: len(parts) - (level - 1)]
     return ".".join((*base, *tail.split("."))) if tail else ".".join(base)
@@ -137,7 +139,6 @@ def _direct_children(base: str, mod_names: list[str]) -> list[str]:
 
 @st.composite
 def synth_packages(draw: st.DrawFn) -> SynthPackage:
-    """Generate a valid multi-module Python package with exact expected edges and computed imports."""
     candidates = [
         "app/a.py",
         "app/b.py",
@@ -212,8 +213,7 @@ def synth_packages(draw: st.DrawFn) -> SynthPackage:
                 stmt = f"from {base} import {sym}"
                 add_take(mod_name, scope, base, sym, ctx_kind, line)
             elif stmt_kind == "star_import":
-                # Star imports are module-level in Python; keep context at module scope (eager or typing).
-                headers, indent, scope, ctx_kind = draw(st.sampled_from((CTX_SPECS[0], CTX_SPECS[6])))
+                headers, indent, scope, ctx_kind = draw(st.sampled_from(MODULE_LEVEL_CTXS))
                 line = len(lines) + len(headers) + 1
                 base = draw(st.sampled_from(PARENT_EXTS))
                 stmt = f"from {base} import *"
@@ -279,7 +279,6 @@ def _ref_covers(name: str, entries: tuple[str, ...]) -> bool:
 
 
 def _ref_has_cycle(may_import: dict[str, list[str]]) -> bool:
-    """Pure-Python 3-color DFS cycle detector on `may_import` (ignoring self-loops)."""
     color: dict[str, int] = {}
 
     def dfs(u: str) -> bool:
@@ -388,11 +387,6 @@ def _ref_layers_oracle(
     return ungrouped, decls, violations, comp_found, _ref_has_cycle(may_import)
 
 
-# ---------------------------------------------------------------------------
-# Property 1: Tree parsing, edge classification, relative resolution, Tree.load
-# ---------------------------------------------------------------------------
-
-
 @FAST
 @given(pkg=synth_packages())
 def test_tree_edges_and_computed_imports_match_reference_oracle(pkg: SynthPackage) -> None:
@@ -438,7 +432,6 @@ def test_tree_load_from_disk_matches_from_sources(pkg: SynthPackage) -> None:
 @FAST
 @given(pkg=synth_packages(), as_bytes=st.booleans())
 def test_tree_from_files_matches_from_sources(pkg: SynthPackage, as_bytes: bool) -> None:
-    """`Tree(files)` is a supported entry point: the same triples give the same tree as `from_sources`."""
     files = [
         (m.name, m.path, pkg.sources[m.path].encode() if as_bytes else pkg.sources[m.path]) for m in pkg.mods.values()
     ]
@@ -452,7 +445,6 @@ def test_tree_from_files_matches_from_sources(pkg: SynthPackage, as_bytes: bool)
 @FAST
 @given(pkg=synth_packages())
 def test_a_windows_path_marks_a_package_as_a_posix_path_does(pkg: SynthPackage) -> None:
-    """`str(path)` on Windows separates with `\\`; a package's relative imports must resolve the same either way."""
     files = [(m.name, m.path.replace("/", "\\"), pkg.sources[m.path]) for m in pkg.mods.values()]
     built, in_mem = Tree(files), Tree.from_sources(pkg.sources)
 
@@ -469,16 +461,10 @@ CODECS = ("utf-8", "latin-1", "utf-16", "idna", "unicode_escape", "hex", "base64
 @FAST
 @given(codec=st.sampled_from(CODECS), body=st.binary(max_size=8), cookie_line=st.sampled_from([0, 1]))
 def test_any_coding_cookie_is_read_or_unparsable_never_raised(codec: str, body: bytes, cookie_line: int) -> None:
-    """Bytes are untrusted input: whatever codec a PEP 263 cookie names, the module parses or is UNPARSABLE."""
     raw = b"#!/usr/bin/env python\n" * cookie_line + f"# coding: {codec}\n".encode() + body + b"\nx = 1\n"
     tree = Tree([("m", "m.py", raw)])
     assert tree.modules == {"m"}
     assert {p.kind for p in tree._problems} <= {"UNPARSABLE"}
-
-
-# ---------------------------------------------------------------------------
-# Property 2: imports() differential oracle
-# ---------------------------------------------------------------------------
 
 
 @FAST
@@ -549,7 +535,9 @@ def test_imports_rule_matches_reference_oracle(
     assert report.examined == len(selected)
     assert dict(report.found) == {**edge_found, **comp_found}
     assert report.keys("NEW") == set(edge_found) | set(comp_found)
-    assert [KINDS.index(f.kind) for f in report.findings] == sorted(KINDS.index(f.kind) for f in report.findings)
+    assert [KINDS_BY_PRIORITY.index(f.kind) for f in report.findings] == sorted(
+        KINDS_BY_PRIORITY.index(f.kind) for f in report.findings
+    )
     assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
 
     if selected:
@@ -563,11 +551,6 @@ def test_imports_rule_matches_reference_oracle(
             else None
         )
         run(allow=allow_edges, unres=allow_comp).check()
-
-
-# ---------------------------------------------------------------------------
-# Property 3: layers() differential oracle (DAGs, cycles, specificity, order)
-# ---------------------------------------------------------------------------
 
 
 @st.composite
@@ -642,7 +625,9 @@ def test_layers_rule_matches_reference_oracle_and_is_order_independent(
     assert dict(report.found) == {**violations, **comp_found}
     assert report.keys("NEW") == set(violations) | set(comp_found)
     assert bool(report.keys("CYCLE")) == has_cycle
-    assert [KINDS.index(f.kind) for f in report.findings] == sorted(KINDS.index(f.kind) for f in report.findings)
+    assert [KINDS_BY_PRIORITY.index(f.kind) for f in report.findings] == sorted(
+        KINDS_BY_PRIORITY.index(f.kind) for f in report.findings
+    )
     assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
 
     if has_cycle:
@@ -668,7 +653,6 @@ def test_layers_rule_matches_reference_oracle_and_is_order_independent(
             ),
         ).check()
 
-    # Order independence: rotating/reversing sources, groups, and may_import produces byte-identical render().
     src_items = list(pkg.sources.items())
     shift = perm_seed % len(src_items)
     other = layers(
@@ -680,10 +664,6 @@ def test_layers_rule_matches_reference_oracle_and_is_order_independent(
     )
     assert other.render() == report.render()
 
-
-# ---------------------------------------------------------------------------
-# Property 4: Allow / Door / Exempt / Report shrink-only ledger algebra
-# ---------------------------------------------------------------------------
 
 LEDGER_KEYS = st.sampled_from(["k0", "k1", "k2", "k3", "k4", "k5"])
 
@@ -757,7 +737,9 @@ def test_ledger_algebra_matches_reference_oracle(
     report = allow.check(found, rule="alg", fix="fix it", doors=doors)
 
     assert Counter((f.kind, f.key) for f in report.findings) == _ref_ledger_kinds(found, allow, doors)
-    assert [KINDS.index(f.kind) for f in report.findings] == sorted(KINDS.index(f.kind) for f in report.findings)
+    assert [KINDS_BY_PRIORITY.index(f.kind) for f in report.findings] == sorted(
+        KINDS_BY_PRIORITY.index(f.kind) for f in report.findings
+    )
     assert all(f.where.strip() and f.detail.strip() and f.fix.strip() for f in report.findings)
 
     if report.findings:
@@ -782,7 +764,6 @@ def test_ledger_shrink_only_perturbation_laws(
     door_counts: dict[str, int],
     pin_shift: int,
 ) -> None:
-    """From any clean ledger state, every single-step drift fails with the exact expected kind."""
     found = {**exempt_counts, **door_counts}
     allow = Allow(
         pin=sum(exempt_counts.values()),
@@ -825,7 +806,6 @@ def test_ledger_shrink_only_perturbation_laws(
     data=st.data(),
 )
 def test_missing_door_fix_names_a_location_not_a_cause(door_counts: dict[str, int], data: st.DataObject) -> None:
-    """A door found 0 times may have moved or never existed; the fix offers both edits and no verdict."""
     gone = data.draw(st.sampled_from(sorted(door_counts)))
     found = {k: c for k, c in door_counts.items() if k != gone}
     doors = {k: Door(count=c) for k, c in door_counts.items()}
@@ -861,9 +841,6 @@ def _ill_typed(value: Any, kind: type) -> bool:
 def test_a_malformed_declaration_is_a_finding_not_an_exception(
     found: dict[str, int], whys: dict[str, Any], counts: dict[str, Any], door_counts: dict[str, Any], pin: Any
 ) -> None:
-    """Every wrongly typed field is a DECLARATION at its key; the check never raises; well-typed counts that sum
-    to a well-typed pin give no PIN finding whatever else is wrong; and an ill-typed count suspends PIN and is held
-    against nothing."""
     entries = {k: Exempt(whys.get(k, "a reason"), count=counts.get(k, 1)) for k in {*whys, *counts}}
     doors = {k: Door(count=c) for k, c in door_counts.items() if k not in entries}
     report = Allow(pin=pin, entries=entries).check(found, rule="r", fix="fix", doors=doors)
@@ -877,7 +854,7 @@ def test_a_malformed_declaration_is_a_finding_not_an_exception(
     uncounted |= {k for k, d in doors.items() if _ill_typed(d.count, int)}
     if not _ill_typed(pin, int) and not uncounted & entries.keys():
         assert bool(report.keys("PIN")) == (pin != sum(e.count for e in entries.values()))
-    elif not _ill_typed(pin, int):  # an ill-typed count leaves no sum to hold the pin to
+    elif not _ill_typed(pin, int):
         assert not report.keys("PIN")
     held = {f.key for f in report.findings if f.kind in {"NEW", "COUNT_UP", "COUNT_DOWN", "VANISHED", "MISSING_DOOR"}}
     assert not uncounted & held, "an entry whose count is not an int is held against nothing"
@@ -892,8 +869,7 @@ NOT_A_MAPPING = st.one_of(
 @FAST
 @given(bad=st.one_of(st.none(), NOT_A_MAPPING), doors=st.booleans())
 def test_a_declaration_that_is_not_a_mapping_raises_a_type_error_naming_it(bad: Any, doors: bool) -> None:
-    """Field types are findings (N4); the container itself is an argument, and its error says which one."""
-    if doors and bad is None:  # doors=None is the default: no doors
+    if doors and bad is None:
         Allow().check({"k": 1}, rule="r", fix="fix", doors=bad)
         return
     with pytest.raises(TypeError, match="doors" if doors else "entries"):
@@ -909,7 +885,6 @@ DECLARE = re.compile(r"declare Exempt\(why=\.\.\.(?:, count=(\d+))?\)")
 
 
 def _follow(allow: Allow, finding: Finding) -> Allow:
-    """The allowlist a reader gets by making exactly the edits `finding.fix` names, and no other."""
     entries = dict(allow.entries)
     if finding.kind == "NEW":
         declared = DECLARE.search(finding.fix)
@@ -936,7 +911,6 @@ def _follow(allow: Allow, finding: Finding) -> Allow:
     data=st.data(),
 )
 def test_following_a_ledger_fix_literally_clears_it(exempt_counts: dict[str, int], data: st.DataObject) -> None:
-    """From a clean ledger, one drift gives one finding; making exactly the edits its fix names is clean again."""
     allow = Allow(
         pin=sum(exempt_counts.values()),
         entries={k: Exempt("legitimate debt", count=c) for k, c in exempt_counts.items()},
@@ -948,11 +922,6 @@ def test_following_a_ledger_fix_literally_clears_it(exempt_counts: dict[str, int
     (finding,) = allow.check(found, rule="r", fix="fix").findings
     assert finding.key == key
     _follow(allow, finding).check(found, rule="r", fix="fix").check()
-
-
-# ---------------------------------------------------------------------------
-# Property 5: Matchers (call_to, ref_to, literal, literal_text, custom) & sites()
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -1018,10 +987,18 @@ SCOPE_WRAPPERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
 )
 
 
+@dataclass(frozen=True)
+class MatcherModule:
+    source: str
+    calls: list[ExpectedHit]
+    refs: list[ExpectedHit]
+    lits: list[ExpectedHit]
+    empties: list[ExpectedHit]
+    outer: list[ExpectedHit]
+
+
 @st.composite
-def matcher_modules(
-    draw: st.DrawFn,
-) -> tuple[str, list[ExpectedHit], list[ExpectedHit], list[ExpectedHit], list[ExpectedHit], list[ExpectedHit]]:
+def matcher_modules(draw: st.DrawFn) -> MatcherModule:
     lines: list[str] = ['"""needle docstring target()"""'] if draw(st.booleans()) else []
     call_hits, ref_hits, lit_hits, empty_hits, outer_hits = [], [], [], [], []
 
@@ -1050,37 +1027,47 @@ def matcher_modules(
 
         lines.extend((*headers, *(f"{indent}{b}" for b in body)))
 
-    return "\n".join(lines) + "\n", call_hits, ref_hits, lit_hits, empty_hits, outer_hits
+    return MatcherModule("\n".join(lines) + "\n", call_hits, ref_hits, lit_hits, empty_hits, outer_hits)
+
+
+def _matcher_tree(source: str) -> Tree:
+    tree = Tree.from_sources({"pkg/__init__.py": "", "pkg/m.py": source, "pkg/door.py": "target()\n"})
+    assert tree._problems == ()
+    return tree
+
+
+def _check_matcher(tree: Tree, matcher: Any, expected: list[ExpectedHit]) -> None:
+    hits = tree.hits(matcher, within=["pkg.m"])
+    assert Counter((h.module, h.scope, h.label, h.line) for h in hits) == Counter(
+        ("pkg.m", e.scope, e.label, e.line) for e in expected
+    )
+    assert dict(sites(tree, matcher, rule="s", fix="fix", per="scope", within=["pkg.m"]).found) == dict(
+        Counter(f"pkg.m::{e.scope}[{e.label}]" for e in expected)
+    )
+    assert dict(sites(tree, matcher, rule="s", fix="fix", per="module", within=["pkg.m"]).found) == dict(
+        Counter(f"pkg.m[{e.label}]" for e in expected)
+    )
+
+
+def _any_call(node: ast.AST, scope: Any) -> str | None:
+    return "call" if isinstance(node, ast.Call) else None
 
 
 @FAST
-@given(data=matcher_modules())
-def test_matchers_and_sites_match_reference_oracle(
-    data: tuple[str, list[ExpectedHit], list[ExpectedHit], list[ExpectedHit], list[ExpectedHit], list[ExpectedHit]],
-) -> None:
-    source, exp_calls, exp_refs, exp_lits, exp_empty, exp_outer = data
-    tree = Tree.from_sources({"pkg/__init__.py": "", "pkg/m.py": source, "pkg/door.py": "target()\n"})
-    assert tree._problems == ()
+@given(module=matcher_modules())
+def test_builtin_matchers_and_sites_match_reference_oracle(module: MatcherModule) -> None:
+    tree = _matcher_tree(module.source)
+    _check_matcher(tree, call_to("target", "helper"), module.calls)
+    _check_matcher(tree, ref_to("target", "helper"), module.refs)
+    _check_matcher(tree, literal(r"needle", label="lit"), module.lits)
+    _check_matcher(tree, literal(r"^$", label="empty"), module.empties)
 
-    def check_matcher(matcher: Any, expected: list[ExpectedHit]) -> None:
-        hits = tree.hits(matcher, within=["pkg.m"])
-        assert Counter((h.module, h.scope, h.label, h.line) for h in hits) == Counter(
-            ("pkg.m", e.scope, e.label, e.line) for e in expected
-        )
-        assert dict(sites(tree, matcher, rule="s", fix="fix", per="scope", within=["pkg.m"]).found) == dict(
-            Counter(f"pkg.m::{e.scope}[{e.label}]" for e in expected)
-        )
-        assert dict(sites(tree, matcher, rule="s", fix="fix", per="module", within=["pkg.m"]).found) == dict(
-            Counter(f"pkg.m[{e.label}]" for e in expected)
-        )
 
-    check_matcher(call_to("target", "helper"), exp_calls)
-    check_matcher(ref_to("target", "helper"), exp_refs)
-    check_matcher(literal(r"needle", label="lit"), exp_lits)
-    check_matcher(literal(r"^$", label="empty"), exp_empty)
-
-    # Door + Allow + exclude integration through sites(): door module passes without pin, non-door needs Exempt.
-    m_calls = Counter(f"pkg.m::{e.scope}[{e.label}]" for e in exp_calls)
+@FAST
+@given(module=matcher_modules())
+def test_sites_holds_calls_against_doors_allow_and_exclude(module: MatcherModule) -> None:
+    tree = _matcher_tree(module.source)
+    m_calls = Counter(f"pkg.m::{e.scope}[{e.label}]" for e in module.calls)
     sites(
         tree,
         call_to("target", "helper"),
@@ -1092,15 +1079,21 @@ def test_matchers_and_sites_match_reference_oracle(
     excl = sites(tree, call_to("target", "helper"), rule="excl", fix="", within=["pkg.*"], exclude=["pkg.door"])
     assert dict(excl.found) == dict(m_calls)
 
-    # Custom matcher: plain function stops at outer match; Matcher(..., descend=True) descends.
-    def any_call(node: ast.AST, scope: Any) -> str | None:
-        return "call" if isinstance(node, ast.Call) else None
 
-    check_matcher(any_call, exp_outer)
-    all_calls = sum(1 for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call))
-    assert len(tree.hits(Matcher(any_call, descend=True), within=["pkg.m"])) == all_calls
+@FAST
+@given(module=matcher_modules())
+def test_a_custom_matcher_stops_at_the_outermost_match_unless_it_descends(module: MatcherModule) -> None:
+    tree = _matcher_tree(module.source)
+    _check_matcher(tree, _any_call, module.outer)
+    all_calls = sum(1 for n in ast.walk(ast.parse(module.source)) if isinstance(n, ast.Call))
+    assert len(tree.hits(Matcher(_any_call, descend=True), within=["pkg.m"])) == all_calls
 
-    # Multi-label matcher counts each returned label independently on the same node.
+
+@FAST
+@given(module=matcher_modules())
+def test_a_matcher_returning_several_labels_counts_each(module: MatcherModule) -> None:
+    tree = _matcher_tree(module.source)
+
     def multi(node: ast.AST, scope: Any) -> list[str] | None:
         if scope.is_docstring(node):
             return None
@@ -1108,7 +1101,8 @@ def test_matchers_and_sites_match_reference_oracle(
         return ["a", "b"] if txt is not None and "needle" in txt else None
 
     rep_multi = sites(tree, multi, rule="m", fix="fix", per="module", within=["pkg.m"])
-    assert dict(rep_multi.found) == ({"pkg.m[a]": len(exp_lits), "pkg.m[b]": len(exp_lits)} if exp_lits else {})
+    lits = len(module.lits)
+    assert dict(rep_multi.found) == ({"pkg.m[a]": lits, "pkg.m[b]": lits} if lits else {})
 
 
 @FAST
@@ -1133,11 +1127,6 @@ def test_literal_text_extracts_static_strings_and_ignores_non_strings(
     assert literal_text(ast.JoinedStr(values=values)) == joined
     assert literal_text(ast.Constant(value=non_str)) is None
     assert literal_text(ast.Name(id="x")) is None
-
-
-# ---------------------------------------------------------------------------
-# Property 6: Tree line counting oracle
-# ---------------------------------------------------------------------------
 
 
 @FAST

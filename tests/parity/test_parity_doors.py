@@ -1,8 +1,6 @@
-"""The single-door rules against their ports: same sites and counts, same verdicts on plants."""
-
 import pytest
 import test_port_doors as port
-from conftest import load_tree, originals
+from conftest import Append, Replace, load_tree, originals
 from siftd_keys import by_function
 
 from archpin import call_to
@@ -14,7 +12,6 @@ def test_decoder_population_is_siftds(siftd_root, tree):
     mod = originals(siftd_root, "support")["support"]
     theirs = mod.sites_by_function(mod.call_to(("frombuffer",)))
     assert by_function(siftd_root, tree.hits(call_to("frombuffer"))) == theirs
-    # Approved difference: siftd keys `_EmbeddingCache._load_locked` as bare `_load_locked`.
     assert ("storage/embeddings.py", "_load_locked") in theirs
 
 
@@ -29,7 +26,7 @@ def test_read_only_population_is_siftds(siftd_root, tree):
 
 def test_a_second_decoder_fails_both(planted):
     copy = planted(
-        {"src/siftd/api/search.py": "def _planted(blob):\n    import numpy\n    return numpy.frombuffer(blob)"}
+        {"src/siftd/api/search.py": Append("def _planted(blob):\n    import numpy\n    return numpy.frombuffer(blob)")}
     )
     mod = originals(copy, "test_vector_decoding")["test_vector_decoding"]
     with pytest.raises(CAUGHT):
@@ -41,7 +38,7 @@ def test_a_second_decoder_fails_both(planted):
 def test_a_vanished_decoder_fails_both(planted):
     copy = planted(
         {
-            "src/siftd/storage/vector_sidecar.py": (
+            "src/siftd/storage/vector_sidecar.py": Replace(
                 'matrix = np.frombuffer(b"".join(',
                 'matrix = np.fromstring(b"".join(',
             )
@@ -55,7 +52,7 @@ def test_a_vanished_decoder_fails_both(planted):
 
 
 def test_a_hand_rolled_read_only_uri_fails_both(planted):
-    copy = planted({"src/siftd/api/stats.py": "def _planted(p):\n    return f'file:{p}?mode=ro&immutable=1'"})
+    copy = planted({"src/siftd/api/stats.py": Append("def _planted(p):\n    return f'file:{p}?mode=ro&immutable=1'")})
     mod = originals(copy, "test_readonly_opens")["test_readonly_opens"]
     with pytest.raises(CAUGHT):
         mod.test_no_unlisted_read_only_uris()
@@ -66,7 +63,7 @@ def test_a_hand_rolled_read_only_uri_fails_both(planted):
 
 
 def test_the_owner_gaining_the_other_flag_fails_both(planted):
-    copy = planted({"src/siftd/adapters/sdk.py": ("?mode=ro", "?mode=ro&immutable=1")})
+    copy = planted({"src/siftd/adapters/sdk.py": Replace("?mode=ro", "?mode=ro&immutable=1")})
     mod = originals(copy, "test_readonly_opens")["test_readonly_opens"]
     with pytest.raises(CAUGHT):
         mod.test_no_unlisted_read_only_uris()

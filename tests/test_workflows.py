@@ -1,5 +1,3 @@
-"""Workflow pins: CI runs every check `./dev check` runs, and a release publishes only the version its tag names."""
-
 from __future__ import annotations
 
 import os
@@ -16,28 +14,29 @@ REPO = Path(__file__).resolve().parents[1]
 WORKFLOWS = REPO / ".github" / "workflows"
 
 
+RUN_UV_WORDS_BEFORE_FIRST_PATH_OR_VALUE = re.compile(r"run_uv((?: -{0,2}[A-Za-z][\w-]*(?=\s|$))+)")
+
+
 def _dev_check_commands() -> set[str]:
-    """Each tool `./dev check` runs: the words after `run_uv` up to its first path, flag value or redirection."""
     scripts = (REPO / "scripts" / "lint.sh").read_text() + (REPO / "scripts" / "check.sh").read_text()
-    return {" ".join(words.split()) for words in re.findall(r"run_uv((?: -{0,2}[A-Za-z][\w-]*(?=\s|$))+)", scripts)}
+    return {" ".join(words.split()) for words in RUN_UV_WORDS_BEFORE_FIRST_PATH_OR_VALUE.findall(scripts)}
 
 
 def _run_lines(workflow: str) -> list[str]:
-    """Every shell line a workflow runs: `run:` values and their block scalars, without YAML or shell comments."""
     lines: list[str] = []
-    block: int | None = None  # the indent of the `run: |` key whose block is being read
+    run_block_key_indent: int | None = None
     for line in workflow.splitlines():
         indent, text = len(line) - len(line.lstrip()), line.strip()
-        if block is not None and (not text or indent > block):
+        if run_block_key_indent is not None and (not text or indent > run_block_key_indent):
             if text and not text.startswith("#"):
                 lines.append(text)
             continue
-        block = None
+        run_block_key_indent = None
         if text.startswith("#"):
             continue
         if run := re.match(r"(?:- )?run:\s*(.*)$", text):
             if run.group(1) in {"|", "|-", ">", ">-"}:
-                block = indent
+                run_block_key_indent = indent
             else:
                 lines.append(run.group(1))
     return lines
@@ -57,7 +56,6 @@ VERSION = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["versi
 
 
 def _guard_passes(ref_type: str, name: str) -> bool:
-    """Run publish.yml's guard step as the runner would, on the tag or branch `name`."""
     found = GUARD.search((WORKFLOWS / "publish.yml").read_text())
     assert found, "publish.yml has no 'Tag names the project version' step"
     script = textwrap.dedent(found.group(1))
@@ -81,18 +79,14 @@ REFS = st.one_of(
 @given(ref_type=st.sampled_from(["tag", "branch"]), name=REFS)
 @example(ref_type="branch", name=f"v{VERSION}")
 def test_publish_runs_only_on_the_tag_that_names_the_project_version(ref_type: str, name: str) -> None:
-    """With skip-existing, a tag pushed without a version bump would build the old version and report success; a
-    manual dispatch from a branch, even one named like the tag, must fail the same way."""
     assert _guard_passes(ref_type, name) == (ref_type == "tag" and name == f"v{VERSION}")
 
 
 def _steps(workflow: str) -> list[str]:
-    """Each step of each job, as its text, in order."""
     return re.split(r"\n(?=      - )", workflow)[1:]
 
 
 def test_the_guard_runs_before_anything_is_built_or_published() -> None:
-    """A guard placed after the upload, or made conditional, guards nothing."""
     steps = _steps((WORKFLOWS / "publish.yml").read_text())
     (guard,) = [i for i, step in enumerate(steps) if "- name: Tag names the project version" in step]
     acting = [i for i, step in enumerate(steps) if "uv build" in step or "gh-action-pypi-publish" in step]

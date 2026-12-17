@@ -1,12 +1,9 @@
-"""The ledger every rule ends in: a found population held exactly against declared exemptions."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-# Report order: what the reader must fix first comes first.
-KINDS = (
+KINDS_BY_PRIORITY = (
     "UNPARSABLE",
     "UNRESOLVABLE",
     "DECLARATION",
@@ -102,13 +99,19 @@ class Report:
             raise AssertionError(self.render())
 
 
-def _ill_typed(value: object, kind: type) -> str | None:
-    """The type name of `value` when it is not a `kind`. A bool is never an int here: a count of True is a typo."""
+def _wrong_type_name(value: object, kind: type) -> str | None:
     return None if isinstance(value, kind) and not isinstance(value, bool) else type(value).__name__
 
 
+def _require_mappings(entries: object, doors: object, allowlist_name: str) -> None:
+    if not isinstance(entries, Mapping):
+        raise TypeError(f"{allowlist_name} entries is {type(entries).__name__}, not a mapping of key to Exempt")
+    if doors is not None and not isinstance(doors, Mapping):
+        raise TypeError(f"doors is {type(doors).__name__}, not a mapping of key to Door")
+
+
 def sort_findings(findings: list[Finding]) -> list[Finding]:
-    return sorted(findings, key=lambda f: (KINDS.index(f.kind), f.key, f.where, f.detail))
+    return sorted(findings, key=lambda f: (KINDS_BY_PRIORITY.index(f.kind), f.key, f.where, f.detail))
 
 
 def ledger(
@@ -120,14 +123,9 @@ def ledger(
     doors: Mapping[str, Door] | None = None,
     where: Mapping[str, str] | None = None,
     notes: Mapping[str, str] | None = None,
-    allowlist: str = "allowlist",
+    allowlist_name: str = "allowlist",
 ) -> list[Finding]:
-    """Findings for `found` against `allow` and `doors`. `notes` adds rule-specific detail per key; `allowlist`
-    names `allow` where a finding points at it."""
-    if not isinstance(allow.entries, Mapping):  # a field's type is a finding; the container's is an argument error
-        raise TypeError(f"{allowlist} entries is {type(allow.entries).__name__}, not a mapping of key to Exempt")
-    if doors is not None and not isinstance(doors, Mapping):
-        raise TypeError(f"doors is {type(doors).__name__}, not a mapping of key to Door")
+    _require_mappings(allow.entries, doors, allowlist_name)
     doors = doors or {}
     where = where or {}
     notes = notes or {}
@@ -138,49 +136,49 @@ def ledger(
         findings.append(Finding(rule, kind, key, at, f"{detail}; {note}" if note else detail, how))
 
     entries = dict(allow.entries)
-    counted: dict[str, Exempt] = {}  # the Exempt entries whose count is an int: summed into the pin, held per key
-    uncountable = False
+    countable_exempts: dict[str, Exempt] = {}
+    total_is_partial = False
     for key, entry in sorted(entries.items()):
         if not isinstance(entry, Exempt):
             add(
                 "DECLARATION",
                 key,
-                allowlist,
+                allowlist_name,
                 f"entry is {type(entry).__name__}, not Exempt",
                 "an Allow holds Exempt entries only; a permanent owner is a Door, passed as doors=",
             )
             continue
-        if bad := _ill_typed(entry.why, str):
-            add("DECLARATION", key, allowlist, f"Exempt.why is {bad}, not str", "write the reason as text in why=")
+        if bad := _wrong_type_name(entry.why, str):
+            add("DECLARATION", key, allowlist_name, f"Exempt.why is {bad}, not str", "write the reason as text in why=")
         elif not entry.why.strip():
             add(
                 "BLANK_WHY",
                 key,
-                allowlist,
+                allowlist_name,
                 "the exemption gives no reason",
                 "write why this site is legitimate in Exempt(why=...)",
             )
-        if bad := _ill_typed(entry.count, int):
-            add("DECLARATION", key, allowlist, f"Exempt.count is {bad}, not int", "a count is an int, at least 1")
-            uncountable = True
+        if bad := _wrong_type_name(entry.count, int):
+            add("DECLARATION", key, allowlist_name, f"Exempt.count is {bad}, not int", "a count is an int, at least 1")
+            total_is_partial = True
             continue
-        counted[key] = entry
+        countable_exempts[key] = entry
         if entry.count < 1:
-            add("DECLARATION", key, allowlist, f"Exempt.count is {entry.count}", "a count is at least 1")
-    total = sum(entry.count for entry in counted.values())
-    pin = allow.pin
-    if bad := _ill_typed(allow.pin, int):
-        pin = total  # the fixes below compute their pin edits from the sum instead
-        add("DECLARATION", "pin", allowlist, f"pin is {bad}, not int", f"set pin={total}: the sum of every count")
-    elif allow.pin != total and not uncountable:  # an ill-typed count leaves no sum to hold the pin to
+            add("DECLARATION", key, allowlist_name, f"Exempt.count is {entry.count}", "a count is at least 1")
+    total = sum(entry.count for entry in countable_exempts.values())
+    pin_for_fixes = allow.pin
+    if bad := _wrong_type_name(allow.pin, int):
+        pin_for_fixes = total
+        add("DECLARATION", "pin", allowlist_name, f"pin is {bad}, not int", f"set pin={total}: the sum of every count")
+    elif allow.pin != total and not total_is_partial:
         add(
             "PIN",
             f"pin {allow.pin}",
-            allowlist,
+            allowlist_name,
             f"pin is {allow.pin}, the entries' counts sum to {total}",
             f"set pin={total}: pin is the sum of every Exempt.count, so growth is a second, explicit edit",
         )
-    held: dict[str, Door] = {}  # the doors whose count is an int, held per key
+    countable_doors: dict[str, Door] = {}
     for key, door in sorted(doors.items()):
         if not isinstance(door, Door):
             add(
@@ -195,22 +193,22 @@ def ledger(
             add(
                 "DECLARATION",
                 key,
-                f"{allowlist} and doors",
+                f"{allowlist_name} and doors",
                 "declared both as an Exempt and as a Door",
                 "a site is either debt (Exempt) or its permanent owner (Door), not both",
             )
-        if bad := _ill_typed(door.count, int):
+        if bad := _wrong_type_name(door.count, int):
             add("DECLARATION", key, "doors", f"Door.count is {bad}, not int", "a count is an int, at least 1")
             continue
-        held[key] = door
+        countable_doors[key] = door
         if door.count < 1:
             add("DECLARATION", key, "doors", f"Door.count is {door.count}", "a count is at least 1")
 
     for key in sorted(set(found) | set(entries) | set(doors)):
         n = found.get(key, 0)
         at = where.get(key) or "found population"
-        exempt = counted.get(key)
-        door = held.get(key)
+        exempt = countable_exempts.get(key)
+        door = countable_doors.get(key)
         if door is not None:
             if n == 0:
                 add(
@@ -230,15 +228,15 @@ def ledger(
                     f"{fix}; if the owner itself changed, set Door(count={n})",
                 )
         elif exempt is not None:
-            pin_after = pin + n - exempt.count
+            pin_after = pin_for_fixes + n - exempt.count
             why = exempt.why.strip() if isinstance(exempt.why, str) else ""
             if n == 0:
                 add(
                     "VANISHED",
                     key,
-                    allowlist,
+                    allowlist_name,
                     f"declared {exempt.count} ({why or 'no reason'}), found 0",
-                    f"delete the entry and lower pin {pin} -> {pin_after}",
+                    f"delete the entry and lower pin {pin_for_fixes} -> {pin_after}",
                 )
             elif n > exempt.count:
                 add(
@@ -247,7 +245,7 @@ def ledger(
                     at,
                     f"declared {exempt.count}, found {n}",
                     f"{fix}; if every occurrence is legitimate, raise count {exempt.count} -> {n} and pin "
-                    f"{pin} -> {pin_after}",
+                    f"{pin_for_fixes} -> {pin_after}",
                 )
             elif n < exempt.count:
                 add(
@@ -255,7 +253,7 @@ def ledger(
                     key,
                     at,
                     f"declared {exempt.count}, found {n}",
-                    f"lower count {exempt.count} -> {n} and pin {pin} -> {pin_after}",
+                    f"lower count {exempt.count} -> {n} and pin {pin_for_fixes} -> {pin_after}",
                 )
         elif key not in entries and key not in doors and n:
             declare = "Exempt(why=...)" if n == 1 else f"Exempt(why=..., count={n})"
@@ -264,6 +262,6 @@ def ledger(
                 key,
                 at,
                 f"found {n}, not declared",
-                f"{fix}; if this site is legitimate, declare {declare} and raise pin {pin} -> {pin + n}",
+                f"{fix}; if this site is legitimate, declare {declare} and raise pin {pin_for_fixes} -> {pin_for_fixes + n}",
             )
     return findings

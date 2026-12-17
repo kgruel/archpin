@@ -1,10 +1,3 @@
-"""The parsed package: modules, scopes, import edges and matcher hits.
-
-A `Tree` parses every source once. Everything else is a walk over those parses:
-`edges()` classifies import statements, `hits()` runs a matcher over every node.
-Nothing here imports or runs the code it reads.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -83,8 +76,6 @@ class Scope:
 
 @dataclass(frozen=True)
 class Problem:
-    """Input the tree could not read. Reported by every rule; never allowlistable."""
-
     kind: str
     key: str
     where: str
@@ -123,10 +114,6 @@ def literal_text(node: ast.AST) -> str | None:
 
 
 def docstring_ids(tree: ast.Module) -> set[int]:
-    """Node ids of every docstring in `tree`: the first statement of a module, class, or function.
-
-    Any other bare string statement is left visible.
-    """
     ids = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
@@ -140,7 +127,6 @@ def docstring_ids(tree: ast.Module) -> set[int]:
 
 
 def is_type_checking(test: ast.expr) -> bool:
-    """`if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:`; any other test is runtime."""
     return (
         isinstance(test, ast.Name)
         and test.id == "TYPE_CHECKING"
@@ -150,7 +136,6 @@ def is_type_checking(test: ast.expr) -> bool:
 
 
 def called_name(func: ast.expr) -> str | None:
-    """The bare name of a callee: `f` for both `f()` and `mod.f()`."""
     if isinstance(func, ast.Name):
         return func.id
     if isinstance(func, ast.Attribute):
@@ -162,13 +147,7 @@ def _text(node: ast.AST | None) -> str | None:
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
-def dynamic_target(call: ast.Call) -> tuple[str, tuple[str, ...]] | None:
-    """What a literal `import_module("a.b")` or `__import__("a.b", ...)` imports: the module, and the names a
-    literal `fromlist` takes from it (as `from a.b import x` would). None when that is computed.
-
-    A relative name, a `level`, a non-literal `fromlist`, or `*`/`**` arguments make the call computed: it is
-    classified, never chased.
-    """
+def literal_dynamic_target(call: ast.Call) -> tuple[str, tuple[str, ...]] | None:
     called, name = called_name(call.func), _text(call.args[0] if call.args else None)
     if called not in DYNAMIC_IMPORTERS or not name or name.startswith("."):
         return None
@@ -187,16 +166,28 @@ def dynamic_target(call: ast.Call) -> tuple[str, tuple[str, ...]] | None:
 
 
 def matches(pattern: str, module: str) -> bool:
-    """`a.b` names exactly module `a.b`; `a.b.*` names `a.b` and every module below it."""
     if pattern.endswith(".*"):
         base = pattern[:-2]
         return module == base or module.startswith(base + ".")
     return module == pattern
 
 
-def _decode(data: bytes, encoding: str, errors: str = "strict") -> str:
-    """Bytes as text with universal newlines, as `open()` reads a source file."""
+def _is_package_init(path: str) -> bool:
+    return PureWindowsPath(path).name == "__init__.py"
+
+
+def _decode_universal_newlines(data: bytes, encoding: str, errors: str = "strict") -> str:
     return io.TextIOWrapper(io.BytesIO(data), encoding, errors=errors).read()
+
+
+def _read_source(raw: str | bytes) -> tuple[str, Exception | None]:
+    if isinstance(raw, str):
+        return raw, None
+    try:
+        return _decode_universal_newlines(raw, tokenize.detect_encoding(io.BytesIO(raw).readline)[0]), None
+    # UnicodeDecodeError is a ValueError; a cookie naming a non-text codec (hex, zlib) is a LookupError
+    except (SyntaxError, ValueError, LookupError) as exc:
+        return _decode_universal_newlines(raw, "utf-8", "replace"), exc
 
 
 def physical_lines(source: str) -> int:
@@ -207,8 +198,6 @@ NOT_CODE = frozenset({tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.
 
 
 def code_lines(source: str) -> int:
-    """Lines holding a token other than a comment: blank and comment-only lines are not code; docstrings are.
-    A source that does not tokenize counts its physical lines (it is already an UNPARSABLE finding)."""
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
     except (tokenize.TokenError, SyntaxError):
@@ -232,26 +221,26 @@ class Tree:
                     f"module {name!r} comes from both {by_name[name].path} and {path}: "
                     "load them as separate trees, or name the modules with Tree(files)"
                 )
-            source = raw if isinstance(raw, str) else _decode(raw, "utf-8", "replace")  # if the bytes do not decode
-            try:
-                if isinstance(raw, bytes):  # as Python reads a source file: its PEP 263 coding cookie, else UTF-8
-                    source = _decode(raw, tokenize.detect_encoding(io.BytesIO(raw).readline)[0])
-                parsed: ast.Module | None = ast.parse(source, filename=path)
-            # UnicodeDecodeError is a ValueError; a cookie naming a non-text codec (hex, zlib) is a LookupError
-            except (SyntaxError, ValueError, LookupError, RecursionError) as exc:
-                parsed = None
-                line = getattr(exc, "lineno", None) or 0
+            source, error = _read_source(raw)
+            parsed: ast.Module | None = None
+            if error is None:
+                try:
+                    parsed = ast.parse(source, filename=path)
+                except (SyntaxError, ValueError, RecursionError) as exc:
+                    error = exc
+            if error is not None:
+                line = getattr(error, "lineno", None) or 0
                 problems.append(
                     Problem(
                         "UNPARSABLE",
                         path,
                         f"{path}:{line}",
-                        f"{type(exc).__name__}: {getattr(exc, 'msg', exc)}",
+                        f"{type(error).__name__}: {getattr(error, 'msg', error)}",
                         "fix the source so it parses; until then no rule can see this module",
                     )
                 )
             docstrings = frozenset(docstring_ids(parsed)) if parsed is not None else frozenset()
-            is_package = PureWindowsPath(path).name == "__init__.py"  # splits on `/` and on `\`
+            is_package = _is_package_init(path)
             by_name[name] = _Module(name, path, source, is_package, parsed, docstrings)
         self._modules = dict(sorted(by_name.items()))
         self.modules: frozenset[str] = frozenset(self._modules)
@@ -314,7 +303,6 @@ class Tree:
     def _hits(
         self, match: Matcher | MatchFn, within: Iterable[str], exclude: Iterable[str], *, typing: bool
     ) -> list[Hit]:
-        """`hits()`, leaving out `if TYPE_CHECKING:` bodies (and everything in them) unless `typing`."""
         from ._match import as_matcher
 
         matcher = as_matcher(match)
@@ -352,8 +340,7 @@ class Tree:
             def edge(target: str, name: str | None, edge_kind: Kind = kind) -> None:
                 found.append(Edge(mod.name, scope.qualname, target, name, edge_kind, mod.path, line))
 
-            def take(base: str, names: Iterable[str], edge_kind: Kind = kind) -> None:
-                """`from base import name`: an edge to `base.name` when that is a module of the tree."""
+            def edges_from_import(base: str, names: Iterable[str], edge_kind: Kind = kind) -> None:
                 for name in names:
                     if f"{base}.{name}" in self.modules:
                         edge(f"{base}.{name}", None, edge_kind)
@@ -378,12 +365,12 @@ class Tree:
                         )
                     )
                     return True
-                take(base, [alias.name for alias in node.names])
-            elif isinstance(node, ast.Call) and (target := dynamic_target(node)) is not None:
+                edges_from_import(base, [alias.name for alias in node.names])
+            elif isinstance(node, ast.Call) and (target := literal_dynamic_target(node)) is not None:
                 module, names = target
-                dynamic: Kind = "typing" if kind == "typing" else "dynamic"  # under TYPE_CHECKING it never runs
+                dynamic: Kind = "typing" if kind == "typing" else "dynamic"
                 if names:
-                    take(module, names, dynamic)
+                    edges_from_import(module, names, dynamic)
                 else:
                     edge(module, None, dynamic)
             return True
@@ -401,13 +388,6 @@ def _labels(result: str | Iterable[str] | None) -> tuple[str, ...]:
 
 
 def _traverse(mod: _Module, on_node: Callable[[ast.AST, Scope, Kind, int], bool]) -> None:
-    """Call `on_node(node, scope, kind, line)` for every node below the module, in source order.
-
-    Scope is rebound at each def and class, so a node is attributed to exactly one scope. `kind` is
-    `lazy` inside a def, `typing` inside an `if TYPE_CHECKING:` body (its `else` keeps the outer
-    kind), and `eager` otherwise. Children are visited unless `on_node` returns False. The walk uses
-    `ast.iter_child_nodes`, so no grammar field is skipped by omission.
-    """
     if mod.tree is None:
         return
     scopes: dict[str, Scope] = {}

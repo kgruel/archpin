@@ -20,7 +20,6 @@ def rel(path: str) -> str:
 
 @cache
 def _scope_map(source_path: str) -> dict[str, str]:
-    """qualname -> siftd scope for every def and class in one file."""
     tree = ast.parse(Path(source_path).read_text())
     out = {"<module>": "<module>"}
 
@@ -43,7 +42,6 @@ def siftd_scope(root: Path, hit: Hit) -> str:
 
 
 def by_function(root: Path, hits: list[Hit]) -> dict[tuple[str, str], dict[str, int]]:
-    """`hits` in the shape `sites_by_function` returns: {(path, function): {label: count}}."""
     out: dict[tuple[str, str], Counter[str]] = {}
     for hit in hits:
         out.setdefault((rel(hit.path), siftd_scope(root, hit)), Counter())[hit.label] += 1

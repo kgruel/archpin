@@ -1,11 +1,3 @@
-"""The layered-package example (examples/layered_package), exercised two ways.
-
-Always: on a small planted tree of that shape, where every rule is clean and each planted
-violation is caught by exactly the rule that owns it. With TEXTKIT_REPO set to a checkout of the
-package the rules were ported from: on the real tree, and against that package's own test code run
-over the same tree and over planted copies (read, never imported, never modified).
-"""
-
 import ast
 import importlib.machinery
 import importlib.util
@@ -13,16 +5,16 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
-from archpin import Tree
+from archpin import Kind, Tree
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "layered_package" / "layered_architecture.py"
 
 
 def _load_example(package: str = "textkit"):
-    """The example module, with its package name swapped for `package` when it is not `textkit`."""
     name = f"layered_architecture_{package}"
     source = EXAMPLE.read_text(encoding="utf-8").replace("textkit", package)
     module = importlib.util.module_from_spec(importlib.machinery.ModuleSpec(name, None))
@@ -90,7 +82,6 @@ MINI_TREE = {
     "textkit/tui/surface.py": "from ..core.block import Block\nclass Surface: pass\n",
 }
 
-# rule -> (file, line appended to it) that only that rule may object to.
 PLANTS = {
     "layer core": ("textkit/core/compose.py", "from textkit.views import lens"),
     "layer views": ("textkit/views/lens/shape.py", "from ...cli import runner"),
@@ -134,7 +125,6 @@ def test_the_example_runs_as_a_script(tmp_path, capsys):
     assert capsys.readouterr().out.count(": clean") == len(RULES)
 
 
-# --- Against a real painted checkout (opt-in) ----------------------------------------------------
 PAINTED_REPO = os.environ.get("PAINTED_REPO")
 real_ex = _load_example("painted")
 real_rules = dict(zip(RULE_NAMES, real_ex.RULES, strict=True))
@@ -206,18 +196,26 @@ def test_real_painted_is_clean_under_both_the_originals_and_the_port():
         assert rule(tree).findings == (), rule(tree).render()
 
 
-@real
-def test_real_painted_populations_match_the_originals():
+class Painted(NamedTuple):
+    repo: Path
+    originals: dict
+    tree: Tree
+    files: list[Path]
+
+
+@pytest.fixture(scope="module")
+def painted() -> Painted:
     repo = Path(PAINTED_REPO or "")
-    originals = painted_originals(repo)
-    tree = real_ex.load(repo)
-    src = repo / "src"
-    # Which layers each file imports: painted's walker and `_layer_of` against the port's edges.
+    return Painted(repo, painted_originals(repo), real_ex.load(repo), sorted((repo / "src" / "painted").rglob("*.py")))
+
+
+@real
+def test_real_painted_layer_imports_match_the_originals(painted: Painted):
+    repo, originals, tree, files = painted
     layer_of = originals["_layer_of"]
-    files = sorted((src / "painted").rglob("*.py"))
     theirs = {
         file.relative_to(repo).as_posix(): {
-            layer_of(m) for m in originals["_iter_imported_modules"](src, file) if m.split(".")[0] == "painted"
+            layer_of(m) for m in originals["_iter_imported_modules"](repo / "src", file) if m.split(".")[0] == "painted"
         }
         for file in files
     }
@@ -226,21 +224,29 @@ def test_real_painted_populations_match_the_originals():
         if edge.target.split(".")[0] == "painted":
             ours[edge.path].add(layer_of(edge.target))
     assert ours == theirs
-    # Runtime third-party roots, per file.
+
+
+@real
+def test_real_painted_third_party_roots_match_the_originals(painted: Painted):
+    repo, originals, tree, files = painted
     roots = {f.relative_to(repo).as_posix(): originals["_runtime_top_packages"](f) - {"painted"} for f in files}
     ours_roots = {path: set() for path in roots}
-    for edge in tree.edges(frozenset({"eager", "lazy"})):
+    for edge in tree.edges(frozenset[Kind]({"eager", "lazy"})):
         if not edge.target.startswith("painted"):
             ours_roots[edge.path].add(edge.target.split(".")[0])
     assert ours_roots == roots
-    # The len() guardrail is exact both ways, so a passing original's population is its ALLOWLIST.
+
+
+@real
+def test_real_painted_len_allowlist_matches_the_original(painted: Painted):
+    _, originals, tree, _ = painted
     allowlist = originals["len_guardrail"]["ALLOWLIST"]
     modules = [
         p.removeprefix("src/").removesuffix(".py").replace("/", ".") for p in originals["len_guardrail"]["_REL_PATHS"]
     ]
     hits = tree.hits(real_ex.Matcher(real_ex._len_on_text, descend=True), within=modules)
     projected: dict[tuple[str, str, str], int] = {}
-    for hit in hits:  # painted keys on (repo path, innermost function name, call source)
+    for hit in hits:
         key = (hit.path, hit.scope.rpartition(".")[2], hit.label)
         projected[key] = projected.get(key, 0) + 1
     assert projected == allowlist

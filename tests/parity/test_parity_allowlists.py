@@ -1,8 +1,6 @@
-"""The allowlist rules against their ports: same populations, and new and stale sites fail both."""
-
 import pytest
 import test_port_allowlists as port
-from conftest import load_tree, originals
+from conftest import Append, Replace, load_tree, originals
 from siftd_keys import by_function
 
 from archpin import literal
@@ -17,7 +15,6 @@ def test_event_order_population_and_allowlist_are_siftds(siftd_root, tree):
     assert ours == theirs
     assert mod.ORDERS_BY_TIMESTAMP.pattern == port.ORDERS_BY_TIMESTAMP.pattern
     assert {key for key in ours} == set(mod.ALLOWLIST)
-    # siftd's allowlist is keyed by site; the port also pins each site's count.
     assert {k.partition("::")[0] for k in port.ORDER_ALLOWLIST.entries} == {"siftd.api.search", "siftd.api.export"}
 
 
@@ -38,18 +35,24 @@ def test_pricing_population_is_siftds(siftd_root, tree):
 
 PLANTS = {
     "event order": (
-        {"src/siftd/api/stats.py": "def _planted(c):\n    return c.execute('SELECT * FROM events ORDER BY timestamp')"},
-        {"src/siftd/api/export.py": ("def export_elements(", "def export_tagged_elements(")},
+        {
+            "src/siftd/api/stats.py": Append(
+                "def _planted(c):\n    return c.execute('SELECT * FROM events ORDER BY timestamp')"
+            )
+        },
+        {"src/siftd/api/export.py": Replace("def export_elements(", "def export_tagged_elements(")},
     ),
     "configured index": (
         {
-            "src/siftd/api/stats.py": "def _planted():\n    from siftd.paths import embeddings_db_path as idx\n    return idx()"
+            "src/siftd/api/stats.py": Append(
+                "def _planted():\n    from siftd.paths import embeddings_db_path as idx\n    return idx()"
+            )
         },
-        {"src/siftd/config.py": ('"embed.db_path"', '"embed.db_file"')},
+        {"src/siftd/config.py": Replace('"embed.db_path"', '"embed.db_file"')},
     ),
     "pricing reads": (
-        {"src/siftd/api/stats.py": "def _planted(c):\n    return c.execute('SELECT * FROM pricing')"},
-        {"src/siftd/api/slice.py": ("FROM pricing", "FROM pricing_v2")},
+        {"src/siftd/api/stats.py": Append("def _planted(c):\n    return c.execute('SELECT * FROM pricing')")},
+        {"src/siftd/api/slice.py": Replace("FROM pricing", "FROM pricing_v2")},
     ),
 }
 ORIGINAL_NEW = {

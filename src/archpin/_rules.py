@@ -1,5 +1,3 @@
-"""The rules: layers, allow-only/forbidden imports, and counted sites. Each ends in the ledger."""
-
 from __future__ import annotations
 
 import sys
@@ -21,7 +19,6 @@ def _declaration(rule: str, key: str, detail: str, fix: str) -> Finding:
 
 
 def _unmatched(tree: Tree, rule: str, label: str, patterns: Iterable[str]) -> list[Finding]:
-    """A pattern that names no module is a rule that silently checks nothing there."""
     return [
         _declaration(
             rule,
@@ -37,7 +34,6 @@ def _unmatched(tree: Tree, rule: str, label: str, patterns: Iterable[str]) -> li
 def _selection(
     tree: Tree, rule: str, within: tuple[str, ...], exclude: tuple[str, ...]
 ) -> tuple[set[str], list[Finding]]:
-    """The selected modules, and a DECLARATION for each way the selection makes the rule check nothing."""
     findings = _unmatched(tree, rule, "within", within) + _unmatched(tree, rule, "exclude", exclude)
     selected = {mod.name for mod in tree._select(within, exclude)}
     if not selected and not findings and (within or exclude):
@@ -69,7 +65,6 @@ def _count(hits: list[Hit], per: str) -> tuple[dict[str, int], dict[str, str]]:
 def _unresolved(
     tree: Tree, rule: str, allow: Allow, kinds: frozenset[Kind], within: Iterable[str] = (), exclude: Iterable[str] = ()
 ) -> tuple[dict[str, int], list[Finding]]:
-    """Computed imports held against `allow`; those under `if TYPE_CHECKING:` only when `kinds` has typing."""
     found, where = _count(tree._hits(COMPUTED_IMPORT, within, exclude, typing="typing" in kinds), "scope")
     findings = ledger(
         found,
@@ -78,7 +73,7 @@ def _unresolved(
         where=where,
         fix="this import is invisible to the rule: import the module literally, or declare the site in unresolved= "
         "with why it cannot break the rule",
-        allowlist="unresolved allowlist",
+        allowlist_name="unresolved allowlist",
     )
     return found, findings
 
@@ -155,10 +150,9 @@ def imports(
         name = edge.target
         if edge.name is not None and any(e.startswith(edge.target + ".") for e in entries):
             name = f"{edge.target}.{edge.name}"
-        # `from pkg import *` can bind any module below pkg, and archpin does not read `__all__`.
-        star = edge.name == "*" and any(e.startswith(edge.target + ".") for e in forbid)
+        star_may_bind_forbidden = edge.name == "*" and any(e.startswith(edge.target + ".") for e in forbid)
         allowed = (
-            not star
+            not star_may_bind_forbidden
             and not _covered(name, forbid)
             and (only is None or _covered(name, only) or stdlib and name.split(".")[0] in sys.stdlib_module_names)
         )
@@ -209,7 +203,7 @@ def layers(
                 )
             )
     try:
-        tuple(TopologicalSorter({g: sorted(may[g] - {g}) for g in sorted(may)}).static_order())  # sorted: one report
+        tuple(TopologicalSorter({g: sorted(may[g] - {g}) for g in sorted(may)}).static_order())
     except CycleError as exc:
         # TopologicalSorter takes {node: predecessors}, so CycleError lists edges reversed from may_import.
         cycle = " -> ".join(reversed(exc.args[1]))
@@ -226,8 +220,7 @@ def layers(
 
     cache: dict[str, tuple[str | None, frozenset[str]]] = {}
 
-    def assign(module: str) -> tuple[str | None, frozenset[str]]:
-        """The module's group, and every group tied for it (more than one is an ambiguous declaration)."""
+    def group_of(module: str) -> tuple[str | None, frozenset[str]]:
         if module not in cache:
             best = -1.0
             tied: set[str] = set()
@@ -243,7 +236,7 @@ def layers(
 
     roots = {m.split(".")[0] for m in tree.modules}
     for module in sorted(tree.modules):
-        group, tied = assign(module)
+        group, tied = group_of(module)
         if len(tied) > 1:
             findings.append(
                 _declaration(
@@ -267,19 +260,19 @@ def layers(
     found: dict[str, int] = {}
     where: dict[str, str] = {}
     notes: dict[str, str] = {}
-    ungrouped: set[str] = set()
+    reported_ungrouped_edges: set[str] = set()
     for edge in tree.edges(kinds):
         if edge.target.split(".")[0] not in roots or edge.target == edge.module:
             continue
-        source = assign(edge.module)[0]
+        source = group_of(edge.module)[0]
         if source is None:
             continue
-        target, tied = assign(edge.target)
+        target, tied = group_of(edge.target)
         key = f"{edge.module} -> {edge.target}"
         if target is None:
-            if tied or key in ungrouped:  # a tie is already a DECLARATION; an edge is reported once
+            if tied or key in reported_ungrouped_edges:
                 continue
-            ungrouped.add(key)
+            reported_ungrouped_edges.add(key)
             findings.append(
                 Finding(
                     rule,
