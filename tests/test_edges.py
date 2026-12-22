@@ -228,12 +228,24 @@ def test_unparsable_and_unresolvable_inputs_fail_every_rule_and_cannot_be_allowl
     assert Tree.from_sources({"bad.py": 'x = """open\n\n'}).lines(code=True) == {"bad.py": 2}
 
 
+def _too_deep_for_ast() -> str:
+    n = 20_000
+    while n <= 2_000_000:
+        src = "x = " + " + ".join(["a"] * n) + "\n"
+        try:
+            ast.parse(src)
+        except RecursionError:
+            return src
+        n *= 2
+    pytest.fail("ast.parse did not hit RecursionError up to 2_000_000 chained additions")
+
+
 def test_deep_valid_source_is_walked_and_recursion_limit_source_is_unparsable() -> None:
     chain = "x = " + " + ".join(["go()"] * 2000) + "\n"
     elifs = (
         "if a:\n    pass\n" + "".join(f"elif a == {i}:\n    pass\n" for i in range(500)) + "else:\n    import deep\n"
     )
-    too_deep = "x = " + " + ".join(["a"] * 100_000) + "\n"  # exceeds ast.parse recursion/C-stack limit on 3.12-3.14
+    too_deep = _too_deep_for_ast()
     tree = Tree.from_sources({"chain.py": chain, "elifs.py": elifs, "too_deep.py": too_deep})
     assert [e.target for e in tree.edges()] == ["deep"]
     report = sites(tree, call_to("go"), rule="r", fix="")
