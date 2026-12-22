@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - `docs/guide.md`: adopting `archpin`, with runnable samples.

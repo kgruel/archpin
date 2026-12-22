@@ -391,7 +391,7 @@ _PROJECTS = (
     "harnesslog",
     "platmap",
     "rawcask",
-    "derived-cache",
+    "memoslate",
     "jarlift",
 )
 OTHER_PROJECT = re.compile(
